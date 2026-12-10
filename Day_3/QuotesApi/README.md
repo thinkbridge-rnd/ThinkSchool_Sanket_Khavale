@@ -544,3 +544,13 @@ The application is configured for three telemetry signals:
 - Logs: Serilog events forwarded to registered logging providers.
 
 Azure Monitor export is conditional on an available Application Insights connection string. Actual Azure ingestion of logs, metrics, and traces must be verified after configuring the Azure resource and credentials.
+
+## Strongly Typed JWT Configuration (IOptions)
+
+- JwtOptions defines strongly typed JWT settings.
+- AuthenticationExtensions.cs binds the Jwt section using AddOptions<JwtOptions>() and validates it at startup.
+- TokenService injects IOptions<JwtOptions> and reads settings through options.Value.
+- Local secrets are stored using .NET User Secrets; production secrets should use environment variables or Azure Key Vault.
+- Configuration precedence: environment variables, environment-specific appsettings, then appsettings.json.
+- IOptionsSnapshot<T> supports scoped per-request reads; IOptionsMonitor<T> supports change notifications.
+
