@@ -783,3 +783,27 @@ Succeeded
 --target-port: Specifies the container application port.
 
 --scale-rule: Configures application scaling rules.
+
+## HTTP Resilience with Polly
+
+The API uses `Microsoft.Extensions.Http.Resilience` to make outbound HTTP requests more reliable.
+
+A named HttpClient (`quotes-api`) is registered with the following resilience pipeline:
+
+- **Retry:** Up to 3 retries for transient failures.
+- **Backoff:** Exponential delay with jitter enabled.
+- **Retry logging:** Each retry logs a warning with the attempt number, delay, and failure reason.
+- **Circuit breaker:** Opens when the failure ratio reaches 50% over a 30-second sampling window, with a minimum throughput of 4 requests.
+- **Timeout:** 10 seconds for the overall resilience pipeline.
+
+The resilient client is also used for Microsoft Entra ID metadata requests.
+
+### Verify HTTP resilience
+
+Run the test project:
+
+```sh
+dotnet test Day_3/QuotesApi.Tests/QuotesApi.Tests.csproj
+```
+
+`HttpResilienceTests` simulates a transient `503 Service Unavailable` response followed by a successful `200 OK` response. It verifies that Polly retries the request and that a retry warning is logged.

@@ -92,6 +92,13 @@ public static class AuthenticationExtensions
                 };
         });
 
+        builder.Services.AddOptions<JwtBearerOptions>(EntraScheme)
+            .Configure<IHttpClientFactory>((options, httpClientFactory) =>
+            {
+                options.Backchannel = httpClientFactory.CreateClient(
+                    HttpResilienceExtensions.ResilientClientName);
+            });
+
         builder.Services
             .AddOptions<JwtBearerOptions>(InternalScheme)
             .Configure<IOptions<JwtOptions>>((bearer, jwt) =>
