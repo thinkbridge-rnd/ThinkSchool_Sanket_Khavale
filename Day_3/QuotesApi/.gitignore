@@ -1,0 +1,10 @@
+.azure/
+**/bin/
+**/obj/
+**/*.db
+**/*.db-shm
+**/*.db-wal
+**/appsettings.Development.json
+**/secrets.json
+**/*.user
+**/*.suo

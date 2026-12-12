@@ -8,6 +8,7 @@ using OpenTelemetry.Resources;
 using OpenTelemetry.Trace;
 using Microsoft.AspNetCore.Hosting.Server;
 using Microsoft.AspNetCore.Hosting.Server.Features;
+using Azure.Monitor.OpenTelemetry.Exporter;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -20,19 +21,31 @@ builder.Host.UseSerilog((context, services, configuration) =>
         .Enrich.FromLogContext();
 });
 
-// Configure OpenTelemetry
+
+var appInsightsConnectionString =
+    builder.Configuration["APPLICATIONINSIGHTS_CONNECTION_STRING"]
+    ?? builder.Configuration["ApplicationInsights:ConnectionString"];
+
+// Configure OpenTelemetry and export traces to Application Insights
 builder.Services.AddOpenTelemetry()
     .ConfigureResource(resource =>
         resource.AddService("QuotesApi"))
-    .WithTracing(tracing => tracing
-        .AddAspNetCoreInstrumentation()
-        .AddEntityFrameworkCoreInstrumentation()
-        .AddHttpClientInstrumentation()
-        .AddSource("QuotesApi")
-        .AddOtlpExporter(options =>
+    .WithTracing(tracing =>
+    {
+        tracing
+            .AddAspNetCoreInstrumentation()
+            .AddEntityFrameworkCoreInstrumentation()
+            .AddHttpClientInstrumentation()
+            .AddSource("QuotesApi");
+
+        if (!string.IsNullOrWhiteSpace(appInsightsConnectionString))
         {
-            options.Endpoint = new Uri("http://localhost:4317");
-        }));
+            tracing.AddAzureMonitorTraceExporter(options =>
+            {
+                options.ConnectionString = appInsightsConnectionString;
+            });
+        }
+    });
 
 builder.Services.AddOpenApi();
 builder.Services.AddResilientHttpClient();
@@ -40,7 +53,6 @@ builder.AddInfrastructure();
 builder.AddJwtAuthentication();
 
 var app = builder.Build();
-
 // Add OpenTelemetry TraceId to Serilog logs
 app.Use(async (ctx, next) =>
 {
@@ -68,10 +80,17 @@ app.UseStatusCodePages();
 app.UseAuthentication();
 app.UseAuthorization();
 
-if (app.Environment.IsDevelopment())
+
+app.MapOpenApi();
+
+
+app.MapGet("/", () => Results.Ok(new
 {
-    app.MapOpenApi();
-}
+    message = "QuotesApi is running successfully!",
+    documentation = "/openapi/v1.json",
+    health = "/health"
+}))
+.AllowAnonymous();
 
 await app.ApplyDatabaseMigrationsAsync(
     app.Lifetime.ApplicationStopping);

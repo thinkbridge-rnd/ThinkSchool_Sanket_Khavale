@@ -20,7 +20,7 @@ From the repository root:
 dotnet run --project Day_3/QuotesApi/QuotesApi.csproj --launch-profile http
 ```
 
-The API listens on `http://localhost:5029`. The app uses SQLite (`Data Source=quotes.db`, set in `appsettings.json`) and applies EF Core migrations at startup. OpenAPI is mapped in the Development environment.
+The API listens on `http://localhost:5029`. The app uses SQLite (`Data Source=quotes.db`, set in `appsettings.json`) and applies EF Core migrations at startup. OpenAPI is available at /openapi/v1.json in both Development and Production.
 
 ## Configuration
 
@@ -807,3 +807,62 @@ dotnet test Day_3/QuotesApi.Tests/QuotesApi.Tests.csproj
 ```
 
 `HttpResilienceTests` simulates a transient `503 Service Unavailable` response followed by a successful `200 OK` response. It verifies that Polly retries the request and that a retry warning is logged.
+
+
+## Day 5 - Azure Container Apps Deployment
+
+### Deployment Details
+
+The QuotesApi application was containerized using Docker and deployed to Azure Container Apps.
+
+| Property | Value |
+|---|---|
+| Azure Resource Group | `rg-quotes-api-reuse-centralindia` |
+| Container App | `quotes-api-day5` |
+| Azure Region | Central India |
+| Container Apps Environment | `thinkschool-env` |
+| Azure Container Registry | `crgiixw34ui3ui2.azurecr.io` |
+| Image | `quotes-api:day5-root` |
+| Target Port | `8080` |
+| Minimum Replicas | `1` |
+| Maximum Replicas | `10` |
+
+### Live Deployment
+
+Application URL:
+
+https://quotes-api-day5.delightfulsea-a9d12f3f.centralindia.azurecontainerapps.io
+
+Available endpoints:
+
+- `/` - Application welcome message.
+- `/health` - Health status.
+- `/openapi/v1.json` - OpenAPI specification.
+
+### Docker Build and Push
+
+Build the image using `docker build -t quotes-api:day5 .`
+
+Tag the image using `docker tag quotes-api:day5 crgiixw34ui3ui2.azurecr.io/quotes-api:day5-root`
+
+Push the image using `docker push crgiixw34ui3ui2.azurecr.io/quotes-api:day5-root`
+
+### Azure Deployment Verification
+
+The image was deployed using Azure CLI to the existing Azure Container App.
+
+The following endpoints returned HTTP 200 during verification:
+
+- Application root `/`
+- Health endpoint `/health`
+- OpenAPI specification `/openapi/v1.json`
+
+Expected health response:
+
+    {"status":"Healthy","service":"QuotesApi"}
+
+### Azure Developer CLI (azd)
+
+Azure Developer CLI configuration was prepared using `azure.yaml` and Bicep templates under the `infra` directory.
+
+A successful `azd up` execution is still pending because of Azure subscription quota limitations. The working application deployment was completed using Docker, Azure Container Registry, and Azure CLI.
