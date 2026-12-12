@@ -5,6 +5,9 @@ using QuotesApi.Auth;
 using QuotesApi.Contracts;
 using QuotesApi.Data;
 using QuotesApi.Models;
+using Microsoft.Data.Sqlite;
+using System.Security.Cryptography;
+using System.Text;
 
 namespace QuotesApi.Endpoints;
 
@@ -17,6 +20,104 @@ public static class AuthEndpointExtensions
     public static WebApplication MapAuthEndpoints(this WebApplication app)
     {
         var auth = app.MapGroup("/api/auth").WithTags("Auth");
+
+        auth.MapPost("/register", async (
+            RegisterRequest request,
+            HttpContext httpContext,
+            ApplicationDbContext dbContext,
+            IConfiguration configuration,
+            CancellationToken cancellationToken) =>
+        {
+            if (string.IsNullOrWhiteSpace(request.Email) ||
+                request.Email.Length > 256 ||
+                !System.Net.Mail.MailAddress.TryCreate(request.Email, out var address) ||
+                !string.Equals(address.Address, request.Email.Trim(), StringComparison.OrdinalIgnoreCase))
+            {
+                return Results.ValidationProblem(new Dictionary<string, string[]>
+                {
+                    ["email"] = ["A valid email address is required."]
+                });
+            }
+
+            if (string.IsNullOrWhiteSpace(request.Password) ||
+                request.Password.Length < 8 ||
+                request.Password.Length > 128)
+            {
+                return Results.ValidationProblem(new Dictionary<string, string[]>
+                {
+                    ["password"] = ["Password must be between 8 and 128 characters."]
+                });
+            }
+            var registrationSecret = configuration["Registration:Secret"];
+
+            if (string.IsNullOrWhiteSpace(registrationSecret))
+            {
+                return Results.Unauthorized();
+            }
+
+            var suppliedSecret = httpContext.Request.Headers[
+                "X-Registration-Secret"].ToString();
+
+            var expectedBytes = Encoding.UTF8.GetBytes(registrationSecret);
+            var suppliedBytes = Encoding.UTF8.GetBytes(suppliedSecret);
+
+            if (expectedBytes.Length != suppliedBytes.Length ||
+                !CryptographicOperations.FixedTimeEquals(
+                    expectedBytes,
+                    suppliedBytes))
+            {
+                return Results.Unauthorized();
+            }
+
+            var email = User.NormalizeEmail(request.Email);
+
+            var existingUser = await dbContext.Users
+                .AnyAsync(user => user.Email == email, cancellationToken);
+
+            if (existingUser)
+            {
+                return Results.Conflict(new
+                    {
+                        status = 409,
+                        message = "This email address is already registered. Please log in instead."
+                    });
+            }
+
+            var passwordHash = BCrypt.Net.BCrypt.HashPassword(request.Password);
+            var user = new User(email, passwordHash);
+
+            dbContext.Users.Add(user);
+
+            try
+            {
+                await dbContext.SaveChangesAsync(cancellationToken);
+            }
+            catch (DbUpdateException ex) when (
+                ex.InnerException is SqliteException sqliteException &&
+                sqliteException.SqliteErrorCode == 19 &&
+                sqliteException.SqliteExtendedErrorCode == 2067)
+            {
+                return Results.Conflict(new
+                {
+                    status = 409,
+                    message = "This email address is already registered. Please log in instead."
+                });
+            }
+
+            return Results.Created("/api/auth/login", new
+            {
+                message = "User registered successfully.",
+                email = user.Email
+            });
+        })
+        .WithName("Register")
+        .WithSummary("Register a user using the registration secret")
+        .Produces(StatusCodes.Status201Created)
+        .ProducesValidationProblem()
+        .Produces(StatusCodes.Status401Unauthorized)
+        .Produces(StatusCodes.Status409Conflict)
+        .Produces(StatusCodes.Status429TooManyRequests)
+        .RequireRateLimiting("registration");
 
         auth.MapPost("/login", async Task<Results<Ok<LoginResponse>, UnauthorizedHttpResult>> (
             LoginRequest request,

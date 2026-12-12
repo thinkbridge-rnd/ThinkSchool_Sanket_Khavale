@@ -40,3 +40,13 @@ public sealed record LogoutRequest
     [Required]
     public required string RefreshToken { get; init; }
 }
+
+// Represents the request payload for user registration.
+public sealed record RegisterRequest
+{
+    [Required, EmailAddress, StringLength(256)]
+    public required string Email { get; init; }
+
+    [Required, MinLength(8), StringLength(128)]
+    public required string Password { get; init; }
+}

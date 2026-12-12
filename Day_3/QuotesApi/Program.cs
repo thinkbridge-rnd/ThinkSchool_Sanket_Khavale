@@ -6,9 +6,9 @@ using Serilog;
 using Serilog.Context;
 using OpenTelemetry.Resources;
 using OpenTelemetry.Trace;
-using Microsoft.AspNetCore.Hosting.Server;
-using Microsoft.AspNetCore.Hosting.Server.Features;
 using Azure.Monitor.OpenTelemetry.Exporter;
+using System.Threading.RateLimiting;
+
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -52,6 +52,23 @@ builder.Services.AddResilientHttpClient();
 builder.AddInfrastructure();
 builder.AddJwtAuthentication();
 
+builder.Services.AddRateLimiter(options =>
+{
+    options.AddPolicy("registration", httpContext =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            partitionKey: httpContext.Connection.RemoteIpAddress?.ToString()
+                ?? "unknown",
+            factory: _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = 5,
+                Window = TimeSpan.FromMinutes(1),
+                QueueLimit = 0,
+                AutoReplenishment = true
+            }));
+
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+});
+
 var app = builder.Build();
 // Add OpenTelemetry TraceId to Serilog logs
 app.Use(async (ctx, next) =>
@@ -77,6 +94,8 @@ app.Use(async (ctx, next) =>
 
 app.UseExceptionHandler();
 app.UseStatusCodePages();
+app.UseRouting();
+app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();
 
@@ -117,28 +136,13 @@ app.MapGet("/health", () =>
 // Outbound HTTP tracing demonstration
 app.MapGet("/api/diagnostics/http-trace", async (
     IHttpClientFactory httpClientFactory,
-    IServer server,
     CancellationToken cancellationToken) =>
 {
-    var addresses = server.Features
-        .Get<IServerAddressesFeature>()?.Addresses;
-
-    var baseAddress = addresses?
-        .FirstOrDefault(address =>
-            Uri.TryCreate(address, UriKind.Absolute, out var uri)
-            && uri.Scheme == "http");
-
-    if (baseAddress is null)
-    {
-        return Results.Problem(
-            "Could not determine the local HTTP server address.");
-    }
-
     using var client = httpClientFactory.CreateClient(
         HttpResilienceExtensions.ResilientClientName);
 
     using var response = await client.GetAsync(
-        new Uri(new Uri(baseAddress), "/health"),
+        "http://127.0.0.1:8080/health",
         cancellationToken);
 
     var healthResponse = await response.Content.ReadAsStringAsync(
@@ -151,7 +155,6 @@ app.MapGet("/api/diagnostics/http-trace", async (
     });
 })
 .AllowAnonymous();
-
 
 app.Run();
 

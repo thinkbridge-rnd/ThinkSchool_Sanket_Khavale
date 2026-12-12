@@ -7,6 +7,8 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using QuotesApi.Abstractions;
+using Microsoft.EntityFrameworkCore;
+using QuotesApi.Data;
 
 namespace QuotesApi.Tests;
 
@@ -17,6 +19,8 @@ public sealed class CustomWebApplicationFactory
         $"Data Source=QuotesTest-{Guid.NewGuid()};Mode=Memory;Cache=Shared";
 
     private readonly SqliteConnection _keepAliveConnection;
+
+    public const string RegistrationSecret = "test-registration-secret";
 
     public FakeClock Clock { get; } =
         new(new DateTimeOffset(2026, 12, 8, 12, 0, 0, TimeSpan.Zero));
@@ -34,7 +38,8 @@ public sealed class CustomWebApplicationFactory
             configuration.AddInMemoryCollection(
                 new Dictionary<string, string?>
                 {
-                    ["ConnectionStrings:Quotes"] = _connectionString
+                    ["ConnectionStrings:Quotes"] = _connectionString,
+                    ["Registration:Secret"] = RegistrationSecret
                 });
             configuration.AddInMemoryCollection(AuthTestHelpers.JwtSettings);
             configuration.AddInMemoryCollection(AuthTestHelpers.SeedUserSettings);
@@ -42,6 +47,13 @@ public sealed class CustomWebApplicationFactory
 
         builder.ConfigureTestServices(services =>
         {
+            // Replace the application's database with isolated in-memory SQLite.
+            services.RemoveAll<DbContextOptions<ApplicationDbContext>>();
+            services.RemoveAll<ApplicationDbContext>();
+
+            services.AddDbContext<ApplicationDbContext>(options =>
+                options.UseSqlite(_connectionString));
+
             services.RemoveAll<IClock>();
             services.AddSingleton<IClock>(Clock);
         });
