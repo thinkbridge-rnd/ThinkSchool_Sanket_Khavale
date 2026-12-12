@@ -35,7 +35,7 @@ builder.Services.AddOpenTelemetry()
         }));
 
 builder.Services.AddOpenApi();
-builder.Services.AddHttpClient();
+builder.Services.AddResilientHttpClient();
 builder.AddInfrastructure();
 builder.AddJwtAuthentication();
 
@@ -68,10 +68,17 @@ app.UseStatusCodePages();
 app.UseAuthentication();
 app.UseAuthorization();
 
-if (app.Environment.IsDevelopment())
+
+app.MapOpenApi();
+
+
+app.MapGet("/", () => Results.Ok(new
 {
-    app.MapOpenApi();
-}
+    message = "QuotesApi is running successfully!",
+    documentation = "/openapi/v1.json",
+    health = "/health"
+}))
+.AllowAnonymous();
 
 await app.ApplyDatabaseMigrationsAsync(
     app.Lifetime.ApplicationStopping);
@@ -115,7 +122,8 @@ app.MapGet("/api/diagnostics/http-trace", async (
             "Could not determine the local HTTP server address.");
     }
 
-    using var client = httpClientFactory.CreateClient();
+    using var client = httpClientFactory.CreateClient(
+        HttpResilienceExtensions.ResilientClientName);
 
     using var response = await client.GetAsync(
         new Uri(new Uri(baseAddress), "/health"),
