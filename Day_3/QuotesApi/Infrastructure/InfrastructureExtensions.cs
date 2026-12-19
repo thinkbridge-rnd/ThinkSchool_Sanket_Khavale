@@ -5,6 +5,8 @@ using QuotesApi.Middleware;
 using QuotesApi.Repositories;
 using QuotesApi.Abstractions;
 using QuotesApi.Services;
+using Microsoft.Data.SqlClient;
+using QuotesApi.Performance;
 
 namespace QuotesApi.Infrastructure;
 
@@ -23,11 +25,15 @@ public static class InfrastructureExtensions
                 connectionString,
                 sql => sql.MigrationsAssembly(
                     "QuotesApi.SqlServerMigrations"))
-                .LogTo(Console.WriteLine, LogLevel.Information));
+                );
+        builder.Services.AddScoped<SqlConnection>(_ =>
+            new SqlConnection(connectionString));
 
         builder.Services.AddSingleton<IClock, SystemClock>();
         builder.Services.AddScoped<IQuoteRepository, QuoteRepository>();
         builder.Services.AddScoped<IPerformanceRepository, PerformanceRepository>();
+        builder.Services.AddScoped<IDapperQuoteRepository, DapperQuoteRepository>();
+        builder.Services.AddScoped<QuoteReadBenchmark>();
         builder.Services.AddScoped<IPerformanceService, PerformanceService>();
         builder.Services.AddScoped<ICollectionRepository, CollectionRepository>();
         builder.Services.AddTransient<ICollectionNameFormatter, CollectionNameFormatter>();

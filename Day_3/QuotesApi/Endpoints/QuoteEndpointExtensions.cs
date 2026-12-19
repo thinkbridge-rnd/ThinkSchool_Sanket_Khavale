@@ -13,6 +13,7 @@ using QuotesApi.Services;
 using MediatR;
 using QuotesApi.Features.Quotes.Commands;
 using QuotesApi.Features.Quotes.Queries;
+using QuotesApi.Performance;
 
 namespace QuotesApi.Endpoints;
 
@@ -93,7 +94,7 @@ public static class QuoteEndpointExtensions
             // var result = await repository.GetPageAsync(
             //     currentPage, pageSize, currentUserId, cancellationToken);
             var result = await sender.Send(
-                new GetQuotesQuery(currentPage, pageSize, currentUserId),cancellationToken
+                new GetQuotesQuery(currentPage, pageSize, currentUserId), cancellationToken
             );
 
             activity?.SetTag("quotes.total_count", result.TotalCount);
@@ -197,19 +198,13 @@ public static class QuoteEndpointExtensions
                 cancellationToken);
             if (!result.IsSuccess)
             {
-                logger.LogWarning(
-                    "Quote creation validation failed for user {UserId}: {Error}",
-                    ownerId, result.Error);
-
                 return ToValidationProblem(result.Error!);
-            }   
+            }
             var quote = result.Value;
-            logger.LogInformation(
-                "Created quote {QuoteId} for user {UserId}",
-                quote.Id, ownerId);
-
             var response = ToResponse(quote);
-            return Results.Created($"/api/quotes/{quote.Id}", response);
+            return Results.Created(
+                $"/api/quotes/{quote.Id}",
+                response);
         })
         .WithName("CreateQuote")
         .WithSummary("Create a quote")
@@ -388,6 +383,87 @@ public static class QuoteEndpointExtensions
         .WithName("GetQuoteLikeStatus")
         .WithSummary("Get quote like count and current user's like status")
         .RequireAuthorization();
+
+        quotes.MapGet("/compare-readers", async (
+            int? page,
+            int? size,
+            ClaimsPrincipal user,
+            IQuoteRepository efRepository,
+            IDapperQuoteRepository dapperRepository,
+            CancellationToken cancellationToken) =>
+        {
+            var currentPage = page ?? 1;
+            var pageSize = size ?? 20;
+
+            if (currentPage < 1 || pageSize is < 1 or > 100)
+                return Results.BadRequest("Invalid pagination parameters.");
+
+            var currentUserId = GetAuthenticatedUserId(user);
+
+            var efResult = await efRepository.GetPageAsync(
+                currentPage, pageSize, currentUserId, cancellationToken);
+
+            var dapperResult = await dapperRepository.GetPageAsync(
+                currentPage, pageSize, currentUserId, cancellationToken);
+
+            var itemsMatch = efResult.Items.SequenceEqual(dapperResult.Items);
+
+            var totalCountMatch =
+                efResult.TotalCount == dapperResult.TotalCount;
+
+            return Results.Ok(new
+            {
+                EfCore = new
+                {
+                    efResult.TotalCount,
+                    ReturnedCount = efResult.Items.Count
+                },
+                Dapper = new
+                {
+                    dapperResult.TotalCount,
+                    ReturnedCount = dapperResult.Items.Count
+                },
+                ItemsMatch = itemsMatch,
+                TotalCountMatch = totalCountMatch
+            });
+        });
+
+        quotes.MapGet("/benchmark", async (
+            int? page,
+            int? size,
+            int? iterations,
+            ClaimsPrincipal user,
+            QuoteReadBenchmark benchmark,
+            CancellationToken cancellationToken) =>
+        {
+            var currentPage = page ?? 1;
+            var pageSize = size ?? 20;
+            var runCount = iterations ?? 20;
+
+            if (currentPage < 1 || pageSize is < 1 or > 100 ||
+                runCount is < 1 or > 100)
+            {
+                return Results.BadRequest("Invalid benchmark parameters.");
+            }
+
+            var currentUserId = GetAuthenticatedUserId(user);
+            app.Logger.LogInformation(
+                "Benchmark authentication: IsAuthenticated={IsAuthenticated}, Subject={Subject}, CurrentUserId={CurrentUserId}",
+                user.Identity?.IsAuthenticated,
+                user.FindFirst("sub")?.Value,
+                currentUserId);
+
+            var result = await benchmark.RunAsync(
+                currentPage,
+                pageSize,
+                currentUserId,
+                runCount,
+                cancellationToken);
+
+            return Results.Ok(result);
+        })
+        .WithName("BenchmarkQuoteReaders")
+        .WithSummary("Compare EF Core and Dapper quote read performance");
 
         return app;
     }
