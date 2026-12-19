@@ -53,6 +53,8 @@ builder.Services.AddSingleton<IClock, SystemClock>();
 builder.Services.AddScoped<IQuoteLikeService, QuoteLikeService>();
 builder.Services.AddScoped<IQuoteLikeRepository, QuoteLikeRepository>();
 builder.Services.AddOpenApi();
+builder.Services.AddMediatR(cfg =>
+    cfg.RegisterServicesFromAssembly(typeof(Program).Assembly));
 builder.Services.AddResilientHttpClient();
 builder.AddInfrastructure();
 builder.AddJwtAuthentication();
