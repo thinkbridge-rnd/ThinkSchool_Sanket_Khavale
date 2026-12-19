@@ -10,6 +10,9 @@ using System.Diagnostics;
 using Microsoft.Identity.Client.Extensions.Msal;
 using QuotesApi.Abstractions;
 using QuotesApi.Services;
+using MediatR;
+using QuotesApi.Features.Quotes.Commands;
+using QuotesApi.Features.Quotes.Queries;
 
 namespace QuotesApi.Endpoints;
 
@@ -44,11 +47,18 @@ public static class QuoteEndpointExtensions
         })
         .AllowAnonymous();
 
+        // quotes.MapGet("", async Task<Results<Ok<QuotePageResponse>, ValidationProblem>> (
+        //     int? page,
+        //     int? size,
+        //     ClaimsPrincipal user,
+        //     IQuoteRepository repository,
+        //     ILoggerFactory loggerFactory,
+        //     CancellationToken cancellationToken) =>
         quotes.MapGet("", async Task<Results<Ok<QuotePageResponse>, ValidationProblem>> (
             int? page,
             int? size,
             ClaimsPrincipal user,
-            IQuoteRepository repository,
+            ISender sender,
             ILoggerFactory loggerFactory,
             CancellationToken cancellationToken) =>
         {
@@ -80,11 +90,15 @@ public static class QuoteEndpointExtensions
             activity?.SetTag("quotes.page_size", pageSize);
 
             var currentUserId = GetAuthenticatedUserId(user);
-            var result = await repository.GetPageAsync(
-                currentPage, pageSize, currentUserId, cancellationToken);
+            // var result = await repository.GetPageAsync(
+            //     currentPage, pageSize, currentUserId, cancellationToken);
+            var result = await sender.Send(
+                new GetQuotesQuery(currentPage, pageSize, currentUserId),cancellationToken
+            );
 
             activity?.SetTag("quotes.total_count", result.TotalCount);
-            activity?.SetTag("quotes.returned_count", result.Items.Count());
+            // activity?.SetTag("quotes.returned_count", result.Items.Count());
+            activity?.SetTag("quotes.returned_count", result.Items.Count);
 
             var response = new QuotePageResponse(
                 result.Items.Select(ToResponse).ToArray(),
@@ -137,13 +151,19 @@ public static class QuoteEndpointExtensions
         .WithSummary("Update a quote's author by ID (Text cannot be changed)")
         .RequireAuthorization("can-edit-quotes");
 
+        // quotes.MapPost("", async (
+        //     CreateQuoteRequest request,
+        //     ClaimsPrincipal user,
+        //     IQuoteRepository repository,
+        //     ILoggerFactory loggerFactory,
+        //     CancellationToken cancellationToken,
+        //     IClock clock) =>
         quotes.MapPost("", async (
             CreateQuoteRequest request,
             ClaimsPrincipal user,
-            IQuoteRepository repository,
+            ISender sender,
             ILoggerFactory loggerFactory,
-            CancellationToken cancellationToken,
-            IClock clock) =>
+            CancellationToken cancellationToken) =>
         {
             var logger = loggerFactory.CreateLogger("QuotesApi.QuoteEndpoints");
             var ownerIdValue = user.FindFirst("sub")?.Value;
@@ -157,8 +177,24 @@ public static class QuoteEndpointExtensions
             logger.LogInformation(
                 "Creating quote for user {UserId}", ownerId);
 
-            var result = Quote.Create(request.Author, request.Text, ownerId, clock.UtcNow);
+            // var result = Quote.Create(request.Author, request.Text, ownerId, clock.UtcNow);
 
+            // if (!result.IsSuccess)
+            // {
+            //     logger.LogWarning(
+            //         "Quote creation validation failed for user {UserId}: {Error}",
+            //         ownerId, result.Error);
+
+            //     return ToValidationProblem(result.Error!);
+            // }
+
+            // var quote = await repository.CreateAsync(result.Value, cancellationToken);
+            var result = await sender.Send(
+                new CreateQuoteCommand(
+                    request.Author,
+                    request.Text,
+                    ownerId),
+                cancellationToken);
             if (!result.IsSuccess)
             {
                 logger.LogWarning(
@@ -166,10 +202,8 @@ public static class QuoteEndpointExtensions
                     ownerId, result.Error);
 
                 return ToValidationProblem(result.Error!);
-            }
-
-            var quote = await repository.CreateAsync(result.Value, cancellationToken);
-
+            }   
+            var quote = result.Value;
             logger.LogInformation(
                 "Created quote {QuoteId} for user {UserId}",
                 quote.Id, ownerId);
