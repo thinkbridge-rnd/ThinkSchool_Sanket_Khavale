@@ -1,4 +1,3 @@
-
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
@@ -8,11 +7,17 @@ using QuotesApi.Data;
 
 namespace QuotesApi.Tests;
 
+[Collection(SqlServerTestCollection.Name)]
 public class RegistrationEndpointTests
 {
+    private readonly SqlServerTestFixture _fixture;
+
+    public RegistrationEndpointTests(SqlServerTestFixture fixture)
+    {
+        _fixture = fixture;
+    }
     private const string RegisterUrl = "/api/auth/register";
     private const string TestPassword = "StrongPassword123";
-
     private static HttpClient CreateRegistrationClient(
         CustomWebApplicationFactory factory)
     {
@@ -27,7 +32,7 @@ public class RegistrationEndpointTests
     [Fact]
     public async Task Register_WithValidDetails_Returns201()
     {
-        using var factory = new CustomWebApplicationFactory();
+        using var factory = new CustomWebApplicationFactory(_fixture);
         using var client = CreateRegistrationClient(factory);
 
         var response = await client.PostAsJsonAsync(RegisterUrl, new
@@ -49,7 +54,7 @@ public class RegistrationEndpointTests
     [Fact]
     public async Task Register_WithoutSecret_Returns401()
     {
-        using var factory = new CustomWebApplicationFactory();
+        using var factory = new CustomWebApplicationFactory(_fixture);
         using var client = factory.CreateClient();
 
         var response = await client.PostAsJsonAsync(RegisterUrl, new
@@ -64,7 +69,7 @@ public class RegistrationEndpointTests
     [Fact]
     public async Task Register_WithIncorrectSecret_Returns401()
     {
-        using var factory = new CustomWebApplicationFactory();
+        using var factory = new CustomWebApplicationFactory(_fixture);
         using var client = factory.CreateClient();
 
         client.DefaultRequestHeaders.Add(
@@ -83,7 +88,7 @@ public class RegistrationEndpointTests
     [Fact]
     public async Task Register_WithInvalidEmail_Returns400()
     {
-        using var factory = new CustomWebApplicationFactory();
+        using var factory = new CustomWebApplicationFactory(_fixture);
         using var client = CreateRegistrationClient(factory);
 
         var response = await client.PostAsJsonAsync(RegisterUrl, new
@@ -98,7 +103,7 @@ public class RegistrationEndpointTests
     [Fact]
     public async Task Register_WithShortPassword_Returns400()
     {
-        using var factory = new CustomWebApplicationFactory();
+        using var factory = new CustomWebApplicationFactory(_fixture);
         using var client = CreateRegistrationClient(factory);
 
         var response = await client.PostAsJsonAsync(RegisterUrl, new
@@ -113,7 +118,7 @@ public class RegistrationEndpointTests
     [Fact]
     public async Task Register_WithEmailLongerThan256Characters_Returns400()
     {
-        using var factory = new CustomWebApplicationFactory();
+        using var factory = new CustomWebApplicationFactory(_fixture);
         using var client = CreateRegistrationClient(factory);
 
         var response = await client.PostAsJsonAsync(RegisterUrl, new
@@ -128,7 +133,7 @@ public class RegistrationEndpointTests
     [Fact]
     public async Task Register_WithPasswordLongerThan128Characters_Returns400()
     {
-        using var factory = new CustomWebApplicationFactory();
+        using var factory = new CustomWebApplicationFactory(_fixture);
         using var client = CreateRegistrationClient(factory);
 
         var response = await client.PostAsJsonAsync(RegisterUrl, new
@@ -143,7 +148,7 @@ public class RegistrationEndpointTests
     [Fact]
     public async Task Register_WithEmptyEmail_Returns400()
     {
-        using var factory = new CustomWebApplicationFactory();
+        using var factory = new CustomWebApplicationFactory(_fixture);
         using var client = CreateRegistrationClient(factory);
 
         var response = await client.PostAsJsonAsync(RegisterUrl, new
@@ -158,7 +163,7 @@ public class RegistrationEndpointTests
     [Fact]
     public async Task Register_WithEmptyPassword_Returns400()
     {
-        using var factory = new CustomWebApplicationFactory();
+        using var factory = new CustomWebApplicationFactory(_fixture);
         using var client = CreateRegistrationClient(factory);
 
         var response = await client.PostAsJsonAsync(RegisterUrl, new
@@ -173,7 +178,7 @@ public class RegistrationEndpointTests
     [Fact]
     public async Task Register_WithDuplicateEmail_Returns409()
     {
-        using var factory = new CustomWebApplicationFactory();
+        using var factory = new CustomWebApplicationFactory(_fixture);
         using var client = CreateRegistrationClient(factory);
 
         var firstResponse = await client.PostAsJsonAsync(RegisterUrl, new
@@ -196,7 +201,7 @@ public class RegistrationEndpointTests
     [Fact]
     public async Task Register_WithDifferentEmailCasing_Returns409()
     {
-        using var factory = new CustomWebApplicationFactory();
+        using var factory = new CustomWebApplicationFactory(_fixture);
         using var client = CreateRegistrationClient(factory);
 
         var firstResponse = await client.PostAsJsonAsync(RegisterUrl, new
@@ -219,7 +224,7 @@ public class RegistrationEndpointTests
     [Fact]
     public async Task Register_StoresPasswordAsBCryptHash()
     {
-        using var factory = new CustomWebApplicationFactory();
+        using var factory = new CustomWebApplicationFactory(_fixture);
         using var client = CreateRegistrationClient(factory);
 
         var response = await client.PostAsJsonAsync(RegisterUrl, new
@@ -246,7 +251,7 @@ public class RegistrationEndpointTests
     [Fact]
     public async Task Register_SixthRequestWithinWindow_Returns429()
     {
-        using var factory = new CustomWebApplicationFactory();
+        using var factory = new CustomWebApplicationFactory(_fixture);
         using var client = CreateRegistrationClient(factory);
 
         for (var i = 1; i <= 5; i++)

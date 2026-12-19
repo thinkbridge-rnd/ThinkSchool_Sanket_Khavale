@@ -2,7 +2,7 @@
 using QuotesApi.Abstractions;
 using QuotesApi.Models;
 using QuotesApi.Repositories;
-using Microsoft.Data.Sqlite;
+using QuotesApi.Infrastructure;
 using Microsoft.EntityFrameworkCore;
 
 namespace QuotesApi.Services;
@@ -36,11 +36,7 @@ public sealed class QuoteLikeService(
             await repository.AddLikeAsync(like, cancellationToken);
             return true;
         }
-        catch (DbUpdateException ex)
-            when (ex.InnerException is SqliteException
-            {
-                SqliteExtendedErrorCode: 2067
-            })
+        catch (DbUpdateException ex) when (ex.IsUniqueConstraintViolation())
         {
             // Another concurrent request inserted the same like.
             return false;

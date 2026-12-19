@@ -1,3 +1,4 @@
+
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Design;
 using QuotesApi.Data;
@@ -9,9 +10,14 @@ public sealed class SqlServerDesignTimeDbContextFactory
 {
     public ApplicationDbContext CreateDbContext(string[] args)
     {
+        var connectionString =
+            Environment.GetEnvironmentVariable("QUOTES_SQLSERVER_DESIGNTIME")
+            ?? throw new InvalidOperationException(
+                "Set the QUOTES_SQLSERVER_DESIGNTIME environment variable.");
+
         var options = new DbContextOptionsBuilder<ApplicationDbContext>()
             .UseSqlServer(
-                "Server=localhost,1433;Database=QuotesDesignTime;User Id=sa;Password=Quotes_Test!Password_2026;TrustServerCertificate=True",
+                connectionString,
                 sql => sql.MigrationsAssembly(
                     typeof(SqlServerDesignTimeDbContextFactory).Assembly.FullName))
             .Options;

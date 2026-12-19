@@ -105,6 +105,21 @@ namespace QuotesApi.SqlServerMigrations.Migrations
                     b.ToTable("QuoteLikes", (string)null);
                 });
 
+            modelBuilder.Entity("QuotesApi.Models.QuoteTag", b =>
+                {
+                    b.Property<int>("QuoteId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("TagId")
+                        .HasColumnType("int");
+
+                    b.HasKey("QuoteId", "TagId");
+
+                    b.HasIndex("TagId");
+
+                    b.ToTable("QuoteTags", (string)null);
+                });
+
             modelBuilder.Entity("QuotesApi.Models.RefreshToken", b =>
                 {
                     b.Property<int>("Id")
@@ -144,6 +159,35 @@ namespace QuotesApi.SqlServerMigrations.Migrations
                     b.HasIndex("UserId");
 
                     b.ToTable("RefreshTokens");
+                });
+
+            modelBuilder.Entity("QuotesApi.Models.Tag", b =>
+                {
+                    b.Property<int>("TagId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("TagId"));
+
+                    b.Property<string>("Category")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
+
+                    b.Property<string>("TagName")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("nvarchar(128)");
+
+                    b.HasKey("TagId");
+
+                    b.HasIndex("TagName", "Category")
+                        .IsUnique();
+
+                    b.ToTable("Tags", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_Tags_Category", "Category IN ('classic', 'modern')");
+                        });
                 });
 
             modelBuilder.Entity("QuotesApi.Models.User", b =>
@@ -211,6 +255,25 @@ namespace QuotesApi.SqlServerMigrations.Migrations
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("QuotesApi.Models.QuoteTag", b =>
+                {
+                    b.HasOne("QuotesApi.Models.Quote", "Quote")
+                        .WithMany()
+                        .HasForeignKey("QuoteId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("QuotesApi.Models.Tag", "Tag")
+                        .WithMany()
+                        .HasForeignKey("TagId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Quote");
+
+                    b.Navigation("Tag");
                 });
 
             modelBuilder.Entity("QuotesApi.Models.RefreshToken", b =>

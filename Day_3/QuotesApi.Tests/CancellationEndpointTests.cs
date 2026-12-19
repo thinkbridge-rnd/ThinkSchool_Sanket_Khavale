@@ -4,12 +4,21 @@ using System.Net.Http.Headers;
 
 namespace QuotesApi.Tests;
 
+[Collection(SqlServerTestCollection.Name)]
 public class CancellationEndpointTests
 {
+    private readonly SqlServerTestFixture _fixture;
+
+    public CancellationEndpointTests(SqlServerTestFixture fixture)
+    {
+        _fixture = fixture;
+    }
+
     [Fact]
     public async Task CreateCollection_WhenCancelled_CancelsAddOperation()
     {
         using var factory = new CancellationWebApplicationFactory(
+            _fixture,
             CancellationPoint.Add);
 
         using var client = CreateAuthenticatedClient(factory);
@@ -26,6 +35,7 @@ public class CancellationEndpointTests
     public async Task AddItem_WhenLookupIsCancelled_CancelsGetByIdOperation()
     {
         using var factory = new CancellationWebApplicationFactory(
+            _fixture,
             CancellationPoint.GetById);
 
         using var client = CreateAuthenticatedClient(factory);
@@ -42,6 +52,7 @@ public class CancellationEndpointTests
     public async Task AddItem_WhenUpdateIsCancelled_CancelsUpdateOperation()
     {
         using var factory = new CancellationWebApplicationFactory(
+            _fixture,
             CancellationPoint.Update);
 
         using var client = CreateAuthenticatedClient(factory);
@@ -58,6 +69,7 @@ public class CancellationEndpointTests
     public async Task DeleteItem_WhenLookupIsCancelled_CancelsGetByIdOperation()
     {
         using var factory = new CancellationWebApplicationFactory(
+            _fixture,
             CancellationPoint.GetById);
 
         using var client = CreateAuthenticatedClient(factory);
@@ -73,6 +85,7 @@ public class CancellationEndpointTests
     public async Task DeleteItem_WhenUpdateIsCancelled_CancelsUpdateOperation()
     {
         using var factory = new CancellationWebApplicationFactory(
+            _fixture,
             CancellationPoint.Update);
 
         using var client = CreateAuthenticatedClient(factory);
@@ -108,9 +121,12 @@ public class CancellationEndpointTests
         CancellationWebApplicationFactory factory)
     {
         var client = factory.CreateClient();
-        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue(
-            "Bearer",
-            AuthTestHelpers.CreateTestToken(1));
+
+        client.DefaultRequestHeaders.Authorization =
+            new AuthenticationHeaderValue(
+                "Bearer",
+                AuthTestHelpers.CreateTestToken(1));
+
         return client;
     }
 }

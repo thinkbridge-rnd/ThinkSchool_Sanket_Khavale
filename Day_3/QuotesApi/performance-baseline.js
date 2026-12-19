@@ -20,8 +20,8 @@ import { check } from 'k6';
 //     ],
 // };
 export const options = {
-    vus: 1,
-    iterations: 50,
+    vus: 5,
+    duration: '1m',
     summaryTrendStats: [
         'avg',
         'min',
@@ -35,8 +35,8 @@ export const options = {
 
 export default function () {
     const response = http.get(
-        // 'http://localhost:5029/api/quotes/performance/optimise-authors'
-        'http://localhost:5029/api/quotes/performance/slow-authors'
+        'http://localhost:5029/api/quotes/performance/optimise-authors'
+        // 'http://localhost:5029/api/quotes/performance/slow-authors'
     );  
 
     console.log(

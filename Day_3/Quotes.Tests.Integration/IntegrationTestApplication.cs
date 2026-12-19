@@ -124,28 +124,20 @@ internal sealed class IntegrationWebApplicationFactory
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment("Development");
+        builder.UseSetting("ConnectionStrings:Quotes", _connectionString);
+        builder.UseSetting("Database:MigrateOnStartup", "true");
+        builder.UseSetting("Jwt:Issuer", IntegrationTestApplication.Issuer);
+        builder.UseSetting("Jwt:Audience", IntegrationTestApplication.Audience);
+        builder.UseSetting("Jwt:Key", IntegrationTestApplication.SigningKey);
+        builder.UseSetting("Jwt:AccessTokenMinutes", "15");
+        builder.UseSetting("Entra:TenantId", "11111111-1111-1111-1111-111111111111");
+        builder.UseSetting("Entra:Audience", "integration-test-audience");
 
-        builder.ConfigureAppConfiguration((_, configuration) =>
+        if (_seedUser)
         {
-            var settings = new Dictionary<string, string?>
-            {
-                ["ConnectionStrings:Quotes"] = _connectionString,
-                ["Jwt:Issuer"] = IntegrationTestApplication.Issuer,
-                ["Jwt:Audience"] = IntegrationTestApplication.Audience,
-                ["Jwt:Key"] = IntegrationTestApplication.SigningKey,
-                ["Jwt:AccessTokenMinutes"] = "15",
-                ["Entra:TenantId"] = "11111111-1111-1111-1111-111111111111",
-                ["Entra:Audience"] = "integration-test-audience"
-            };
-
-            if (_seedUser)
-            {
-                settings["SeedUser:Email"] = IntegrationTestApplication.SeedEmail;
-                settings["SeedUser:Password"] = IntegrationTestApplication.SeedPassword;
-            }
-
-            configuration.AddInMemoryCollection(settings);
-        });
+            builder.UseSetting("SeedUser:Email", IntegrationTestApplication.SeedEmail);
+            builder.UseSetting("SeedUser:Password", IntegrationTestApplication.SeedPassword);
+        }
 
         builder.ConfigureTestServices(services =>
         {

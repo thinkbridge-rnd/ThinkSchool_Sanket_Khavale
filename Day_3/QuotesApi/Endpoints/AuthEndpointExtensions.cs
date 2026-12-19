@@ -5,7 +5,7 @@ using QuotesApi.Auth;
 using QuotesApi.Contracts;
 using QuotesApi.Data;
 using QuotesApi.Models;
-using Microsoft.Data.Sqlite;
+using QuotesApi.Infrastructure;
 using System.Security.Cryptography;
 using System.Text;
 using QuotesApi.Abstractions;
@@ -95,10 +95,7 @@ public static class AuthEndpointExtensions
             {
                 await dbContext.SaveChangesAsync(cancellationToken);
             }
-            catch (DbUpdateException ex) when (
-                ex.InnerException is SqliteException sqliteException &&
-                sqliteException.SqliteErrorCode == 19 &&
-                sqliteException.SqliteExtendedErrorCode == 2067)
+            catch (DbUpdateException ex) when (ex.IsUniqueConstraintViolation())
             {
                 return Results.Conflict(new
                 {

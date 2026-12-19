@@ -6,21 +6,24 @@ using System.Text.Json;
 
 namespace QuotesApi.Tests;
 
-public class CollectionEndpointTests
-    : IClassFixture<CustomWebApplicationFactory>
-{
+[Collection(SqlServerTestCollection.Name)]
+public class CollectionEndpointTests{
     private readonly HttpClient _client;
     private readonly CustomWebApplicationFactory _factory;
+    private readonly SqlServerTestFixture _fixture;
 
-    public CollectionEndpointTests(
-        CustomWebApplicationFactory factory)
-    {
-        _factory = factory;
-        _client = factory.CreateClient();
-        _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue(
+    public CollectionEndpointTests(SqlServerTestFixture fixture)
+{
+    _fixture = fixture;
+    _factory = new CustomWebApplicationFactory(fixture);
+
+    _client = _factory.CreateClient();
+
+    _client.DefaultRequestHeaders.Authorization =
+        new AuthenticationHeaderValue(
             "Bearer",
             AuthTestHelpers.CreateTestToken(1));
-    }
+}
 
     [Fact]
     public async Task CreateCollection_WithoutToken_Returns401()
@@ -139,7 +142,9 @@ public class CollectionEndpointTests
     [Fact]
     public async Task AddItem_WhenRequestIsCancelled_CancelsRepositoryOperation()
     {
-        await using var factory = new CancellationWebApplicationFactory(CancellationPoint.GetById);
+        using var factory = new CancellationWebApplicationFactory(
+    _fixture,
+    CancellationPoint.GetById);
         using var client = factory.CreateClient();
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue(
             "Bearer",

@@ -8,15 +8,14 @@ using QuotesApi.Repositories;
 
 namespace QuotesApi.Tests;
 
-public class QuoteEndpointTests
-    : IClassFixture<CustomWebApplicationFactory>, IAsyncLifetime
-{
+[Collection(SqlServerTestCollection.Name)]
+public class QuoteEndpointTests : IAsyncLifetime{
     private HttpClient _client = null!;
     private readonly CustomWebApplicationFactory _factory;
 
-    public QuoteEndpointTests(CustomWebApplicationFactory factory)
+    public QuoteEndpointTests(SqlServerTestFixture fixture)
     {
-        _factory = factory;
+        _factory = new CustomWebApplicationFactory(fixture);
     }
 
     // POST and DELETE need a bearer token, so these tests use a logged-in client.

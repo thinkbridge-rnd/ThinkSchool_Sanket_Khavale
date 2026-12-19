@@ -17,6 +17,10 @@ public sealed class ApplicationDbContext(
     public DbSet<QuoteLike> QuoteLikes => Set<QuoteLike>();
 
     public DbSet<User> Users => Set<User>();
+
+    public DbSet<Tag> Tags => Set<Tag>();
+
+    public DbSet<QuoteTag> QuoteTags => Set<QuoteTag>();
     public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>(); // Add DbSet for RefreshToken
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -161,5 +165,60 @@ public sealed class ApplicationDbContext(
                 .HasForeignKey(token => token.UserId)
                 .OnDelete(DeleteBehavior.Cascade); // Ensure that when a user is deleted, their refresh tokens are also deleted
         });
+
+        // Tag and QuoteTag configuration
+        modelBuilder.Entity<Tag>(entity =>
+        {
+            entity.ToTable("Tags", table =>
+            {
+                table.HasCheckConstraint(
+                    "CK_Tags_Category",
+                    "Category IN ('classic', 'modern')");
+            });
+
+            entity.HasKey(tag => tag.TagId);
+
+            entity.Property(tag => tag.TagName)
+                .HasMaxLength(128)
+                .IsRequired();
+
+            entity.Property(tag => tag.Category)
+                .HasMaxLength(32)
+                .IsRequired();
+
+            // Same tag name can exist in different categories.
+            entity.HasIndex(tag => new
+            {
+                tag.TagName,
+                tag.Category
+            }).IsUnique();
+        });
+
+        modelBuilder.Entity<QuoteTag>(entity =>
+        {
+            entity.ToTable("QuoteTags");
+
+            // Composite primary key
+            entity.HasKey(qt => new
+            {
+                qt.QuoteId,
+                qt.TagId
+            });
+
+            // Quote relationship
+            entity.HasOne(qt => qt.Quote)
+                .WithMany()
+                .HasForeignKey(qt => qt.QuoteId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            // Tag relationship
+            entity.HasOne(qt => qt.Tag)
+                .WithMany()
+                .HasForeignKey(qt => qt.TagId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasIndex(qt => qt.TagId);
+        });
+
     }
 }
