@@ -53,6 +53,8 @@ builder.Services.AddSingleton<IClock, SystemClock>();
 builder.Services.AddScoped<IQuoteLikeService, QuoteLikeService>();
 builder.Services.AddScoped<IQuoteLikeRepository, QuoteLikeRepository>();
 builder.Services.AddOpenApi();
+builder.Services.AddMediatR(cfg =>
+    cfg.RegisterServicesFromAssembly(typeof(Program).Assembly));
 builder.Services.AddResilientHttpClient();
 builder.AddInfrastructure();
 builder.AddJwtAuthentication();
@@ -73,8 +75,10 @@ builder.Services.AddRateLimiter(options =>
 
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
 });
-
 var app = builder.Build();
+
+await app.ApplyDatabaseMigrationsAsync(app.Lifetime.ApplicationStopping);
+
 // Add OpenTelemetry TraceId to Serilog logs
 app.Use(async (ctx, next) =>
 {
@@ -116,9 +120,6 @@ app.MapGet("/", () => Results.Ok(new
 }))
 .AllowAnonymous();
 
-await app.ApplyDatabaseMigrationsAsync(
-    app.Lifetime.ApplicationStopping);
-
 await app.SeedDevelopmentUserAsync(
     app.Lifetime.ApplicationStopping,
     app.Services.GetRequiredService<IClock>());
@@ -126,7 +127,6 @@ await app.SeedDevelopmentUserAsync(
 app.MapAuthEndpoints();
 app.MapQuoteEndpoints();
 app.MapCollectionEndpoints();
-
 
 // Local health endpoint
 app.MapGet("/health", () =>

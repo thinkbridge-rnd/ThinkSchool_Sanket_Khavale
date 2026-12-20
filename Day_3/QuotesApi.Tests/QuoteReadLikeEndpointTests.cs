@@ -9,16 +9,16 @@ using QuotesApi.Models;
 
 namespace QuotesApi.Tests;
 
-public class QuoteReadLikeEndpointTests : IClassFixture<CustomWebApplicationFactory>
-{
+[Collection(SqlServerTestCollection.Name)]
+public class QuoteReadLikeEndpointTests{
     private static readonly DateTimeOffset Timestamp =
         new(2026, 12, 14, 11, 0, 0, TimeSpan.Zero);
 
     private readonly CustomWebApplicationFactory _factory;
 
-    public QuoteReadLikeEndpointTests(CustomWebApplicationFactory factory)
+    public QuoteReadLikeEndpointTests(SqlServerTestFixture fixture)
     {
-        _factory = factory;
+        _factory = new CustomWebApplicationFactory(fixture);
     }
 
     [Fact]

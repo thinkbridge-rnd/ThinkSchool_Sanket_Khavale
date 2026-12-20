@@ -1,5 +1,4 @@
 
-using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using QuotesApi.Abstractions;
 using QuotesApi.Data;
@@ -56,10 +55,7 @@ public static class DevelopmentUserSeeder
             await dbContext.SaveChangesAsync(cancellationToken);
         }
         catch (DbUpdateException exception)
-            when (exception.InnerException is SqliteException
-            {
-                SqliteErrorCode: 19
-            })
+            when (exception.IsUniqueConstraintViolation())
         {
             // Another application instance may have inserted
             // the same user concurrently.

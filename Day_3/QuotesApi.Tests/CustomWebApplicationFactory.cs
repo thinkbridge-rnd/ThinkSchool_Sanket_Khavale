@@ -2,12 +2,12 @@
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
-using Microsoft.Data.Sqlite;
-using Microsoft.Extensions.Configuration;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Data.SqlClient;
 using QuotesApi.Abstractions;
-using Microsoft.EntityFrameworkCore;
 using QuotesApi.Data;
 
 namespace QuotesApi.Tests;
@@ -15,57 +15,57 @@ namespace QuotesApi.Tests;
 public sealed class CustomWebApplicationFactory
     : WebApplicationFactory<global::Program>
 {
-    private readonly string _connectionString =
-        $"Data Source=QuotesTest-{Guid.NewGuid()};Mode=Memory;Cache=Shared";
-
-    private readonly SqliteConnection _keepAliveConnection;
+    private readonly string _connectionString;
 
     public const string RegistrationSecret = "test-registration-secret";
 
     public FakeClock Clock { get; } =
         new(new DateTimeOffset(2026, 12, 8, 12, 0, 0, TimeSpan.Zero));
 
-    public CustomWebApplicationFactory()
+    public CustomWebApplicationFactory(SqlServerTestFixture fixture)
     {
-        _keepAliveConnection = new SqliteConnection(_connectionString);
-        _keepAliveConnection.Open();
+        var databaseName = $"QuotesTests_{Guid.NewGuid():N}";
+
+        var connectionStringBuilder =
+            new SqlConnectionStringBuilder(fixture.ConnectionString)
+            {
+                InitialCatalog = databaseName
+            };
+
+        _connectionString = connectionStringBuilder.ConnectionString;
     }
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
-        builder.ConfigureAppConfiguration((context, configuration) =>
+        builder.UseEnvironment("Development");
+        builder.UseSetting("ConnectionStrings:Quotes", _connectionString);
+        builder.UseSetting("Registration:Secret", RegistrationSecret);
+        builder.UseSetting("Database:MigrateOnStartup", "true");
+
+        foreach (var setting in AuthTestHelpers.JwtSettings)
         {
-            configuration.AddInMemoryCollection(
-                new Dictionary<string, string?>
-                {
-                    ["ConnectionStrings:Quotes"] = _connectionString,
-                    ["Registration:Secret"] = RegistrationSecret
-                });
-            configuration.AddInMemoryCollection(AuthTestHelpers.JwtSettings);
-            configuration.AddInMemoryCollection(AuthTestHelpers.SeedUserSettings);
-        });
+            builder.UseSetting(setting.Key, setting.Value);
+        }
+
+        foreach (var setting in AuthTestHelpers.SeedUserSettings)
+        {
+            builder.UseSetting(setting.Key, setting.Value);
+        }
 
         builder.ConfigureTestServices(services =>
         {
-            // Replace the application's database with isolated in-memory SQLite.
-            services.RemoveAll<DbContextOptions<ApplicationDbContext>>();
             services.RemoveAll<ApplicationDbContext>();
+            services.RemoveAll<DbContextOptions<ApplicationDbContext>>();
+            services.RemoveAll<IDbContextOptionsConfiguration<ApplicationDbContext>>();
 
             services.AddDbContext<ApplicationDbContext>(options =>
-                options.UseSqlite(_connectionString));
+                options.UseSqlServer(
+                    _connectionString,
+                    sql => sql.MigrationsAssembly(
+                        "QuotesApi.SqlServerMigrations")));
 
             services.RemoveAll<IClock>();
             services.AddSingleton<IClock>(Clock);
         });
-    }
-
-    protected override void Dispose(bool disposing)
-    {
-        base.Dispose(disposing);
-
-        if (disposing)
-        {
-            _keepAliveConnection.Dispose();
-        }
     }
 }

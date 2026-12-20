@@ -10,6 +10,10 @@ using System.Diagnostics;
 using Microsoft.Identity.Client.Extensions.Msal;
 using QuotesApi.Abstractions;
 using QuotesApi.Services;
+using MediatR;
+using QuotesApi.Features.Quotes.Commands;
+using QuotesApi.Features.Quotes.Queries;
+using QuotesApi.Performance;
 
 namespace QuotesApi.Endpoints;
 
@@ -44,11 +48,18 @@ public static class QuoteEndpointExtensions
         })
         .AllowAnonymous();
 
+        // quotes.MapGet("", async Task<Results<Ok<QuotePageResponse>, ValidationProblem>> (
+        //     int? page,
+        //     int? size,
+        //     ClaimsPrincipal user,
+        //     IQuoteRepository repository,
+        //     ILoggerFactory loggerFactory,
+        //     CancellationToken cancellationToken) =>
         quotes.MapGet("", async Task<Results<Ok<QuotePageResponse>, ValidationProblem>> (
             int? page,
             int? size,
             ClaimsPrincipal user,
-            IQuoteRepository repository,
+            ISender sender,
             ILoggerFactory loggerFactory,
             CancellationToken cancellationToken) =>
         {
@@ -80,11 +91,15 @@ public static class QuoteEndpointExtensions
             activity?.SetTag("quotes.page_size", pageSize);
 
             var currentUserId = GetAuthenticatedUserId(user);
-            var result = await repository.GetPageAsync(
-                currentPage, pageSize, currentUserId, cancellationToken);
+            // var result = await repository.GetPageAsync(
+            //     currentPage, pageSize, currentUserId, cancellationToken);
+            var result = await sender.Send(
+                new GetQuotesQuery(currentPage, pageSize, currentUserId), cancellationToken
+            );
 
             activity?.SetTag("quotes.total_count", result.TotalCount);
-            activity?.SetTag("quotes.returned_count", result.Items.Count());
+            // activity?.SetTag("quotes.returned_count", result.Items.Count());
+            activity?.SetTag("quotes.returned_count", result.Items.Count);
 
             var response = new QuotePageResponse(
                 result.Items.Select(ToResponse).ToArray(),
@@ -137,13 +152,19 @@ public static class QuoteEndpointExtensions
         .WithSummary("Update a quote's author by ID (Text cannot be changed)")
         .RequireAuthorization("can-edit-quotes");
 
+        // quotes.MapPost("", async (
+        //     CreateQuoteRequest request,
+        //     ClaimsPrincipal user,
+        //     IQuoteRepository repository,
+        //     ILoggerFactory loggerFactory,
+        //     CancellationToken cancellationToken,
+        //     IClock clock) =>
         quotes.MapPost("", async (
             CreateQuoteRequest request,
             ClaimsPrincipal user,
-            IQuoteRepository repository,
+            ISender sender,
             ILoggerFactory loggerFactory,
-            CancellationToken cancellationToken,
-            IClock clock) =>
+            CancellationToken cancellationToken) =>
         {
             var logger = loggerFactory.CreateLogger("QuotesApi.QuoteEndpoints");
             var ownerIdValue = user.FindFirst("sub")?.Value;
@@ -157,25 +178,33 @@ public static class QuoteEndpointExtensions
             logger.LogInformation(
                 "Creating quote for user {UserId}", ownerId);
 
-            var result = Quote.Create(request.Author, request.Text, ownerId, clock.UtcNow);
+            // var result = Quote.Create(request.Author, request.Text, ownerId, clock.UtcNow);
 
+            // if (!result.IsSuccess)
+            // {
+            //     logger.LogWarning(
+            //         "Quote creation validation failed for user {UserId}: {Error}",
+            //         ownerId, result.Error);
+
+            //     return ToValidationProblem(result.Error!);
+            // }
+
+            // var quote = await repository.CreateAsync(result.Value, cancellationToken);
+            var result = await sender.Send(
+                new CreateQuoteCommand(
+                    request.Author,
+                    request.Text,
+                    ownerId),
+                cancellationToken);
             if (!result.IsSuccess)
             {
-                logger.LogWarning(
-                    "Quote creation validation failed for user {UserId}: {Error}",
-                    ownerId, result.Error);
-
                 return ToValidationProblem(result.Error!);
             }
-
-            var quote = await repository.CreateAsync(result.Value, cancellationToken);
-
-            logger.LogInformation(
-                "Created quote {QuoteId} for user {UserId}",
-                quote.Id, ownerId);
-
+            var quote = result.Value;
             var response = ToResponse(quote);
-            return Results.Created($"/api/quotes/{quote.Id}", response);
+            return Results.Created(
+                $"/api/quotes/{quote.Id}",
+                response);
         })
         .WithName("CreateQuote")
         .WithSummary("Create a quote")
@@ -354,6 +383,87 @@ public static class QuoteEndpointExtensions
         .WithName("GetQuoteLikeStatus")
         .WithSummary("Get quote like count and current user's like status")
         .RequireAuthorization();
+
+        quotes.MapGet("/compare-readers", async (
+            int? page,
+            int? size,
+            ClaimsPrincipal user,
+            IQuoteRepository efRepository,
+            IDapperQuoteRepository dapperRepository,
+            CancellationToken cancellationToken) =>
+        {
+            var currentPage = page ?? 1;
+            var pageSize = size ?? 20;
+
+            if (currentPage < 1 || pageSize is < 1 or > 100)
+                return Results.BadRequest("Invalid pagination parameters.");
+
+            var currentUserId = GetAuthenticatedUserId(user);
+
+            var efResult = await efRepository.GetPageAsync(
+                currentPage, pageSize, currentUserId, cancellationToken);
+
+            var dapperResult = await dapperRepository.GetPageAsync(
+                currentPage, pageSize, currentUserId, cancellationToken);
+
+            var itemsMatch = efResult.Items.SequenceEqual(dapperResult.Items);
+
+            var totalCountMatch =
+                efResult.TotalCount == dapperResult.TotalCount;
+
+            return Results.Ok(new
+            {
+                EfCore = new
+                {
+                    efResult.TotalCount,
+                    ReturnedCount = efResult.Items.Count
+                },
+                Dapper = new
+                {
+                    dapperResult.TotalCount,
+                    ReturnedCount = dapperResult.Items.Count
+                },
+                ItemsMatch = itemsMatch,
+                TotalCountMatch = totalCountMatch
+            });
+        });
+
+        quotes.MapGet("/benchmark", async (
+            int? page,
+            int? size,
+            int? iterations,
+            ClaimsPrincipal user,
+            QuoteReadBenchmark benchmark,
+            CancellationToken cancellationToken) =>
+        {
+            var currentPage = page ?? 1;
+            var pageSize = size ?? 20;
+            var runCount = iterations ?? 20;
+
+            if (currentPage < 1 || pageSize is < 1 or > 100 ||
+                runCount is < 1 or > 100)
+            {
+                return Results.BadRequest("Invalid benchmark parameters.");
+            }
+
+            var currentUserId = GetAuthenticatedUserId(user);
+            app.Logger.LogInformation(
+                "Benchmark authentication: IsAuthenticated={IsAuthenticated}, Subject={Subject}, CurrentUserId={CurrentUserId}",
+                user.Identity?.IsAuthenticated,
+                user.FindFirst("sub")?.Value,
+                currentUserId);
+
+            var result = await benchmark.RunAsync(
+                currentPage,
+                pageSize,
+                currentUserId,
+                runCount,
+                cancellationToken);
+
+            return Results.Ok(result);
+        })
+        .WithName("BenchmarkQuoteReaders")
+        .WithSummary("Compare EF Core and Dapper quote read performance");
 
         return app;
     }

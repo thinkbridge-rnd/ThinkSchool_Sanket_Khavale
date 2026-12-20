@@ -8,9 +8,8 @@ using QuotesApi.Data;
 
 namespace QuotesApi.Tests;
 
-public class AuthEndpointTests
-    : IClassFixture<CustomWebApplicationFactory>
-{
+[Collection(SqlServerTestCollection.Name)]
+public class AuthEndpointTests{
     private static readonly object ValidQuote = new
     {
         author = "Seneca",
@@ -20,10 +19,10 @@ public class AuthEndpointTests
     private readonly CustomWebApplicationFactory _factory;
     private readonly HttpClient _anonymousClient;
 
-    public AuthEndpointTests(CustomWebApplicationFactory factory)
+    public AuthEndpointTests(SqlServerTestFixture fixture)
     {
-        _factory = factory;
-        _anonymousClient = factory.CreateClient();
+        _factory = new CustomWebApplicationFactory(fixture);
+        _anonymousClient = _factory.CreateClient();
     }
 
     private async Task<int> CreateQuoteAsAuthenticatedUserAsync()
