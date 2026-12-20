@@ -153,11 +153,7 @@ namespace OrderRefactoring_1.Services
                 });
 
                 productNames.Add(product.Name);
-
-                // Update tracked product stock
-                product.StockQuantity -= line.Quantity;
             }
-
             // 6. Validate order amount
             if (subTotal <= 0)
                 throw new ArgumentException(
@@ -224,6 +220,12 @@ namespace OrderRefactoring_1.Services
 
             // 12. Create order
             var now = DateTime.UtcNow;
+
+            foreach (var line in requestedItems)
+            {
+                var product = productLookup[line.ProductId];
+                product.StockQuantity -= line.Quantity;
+            }
 
             var order = new Order
             {

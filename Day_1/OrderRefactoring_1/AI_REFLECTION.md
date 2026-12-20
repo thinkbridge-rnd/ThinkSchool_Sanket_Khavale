@@ -3,22 +3,24 @@
 
 ### 1. Claude Code Experience
 
-I used Claude Code to refactor the coupon logic in `OrderService` using the Strategy Design Pattern. The original implementation handled coupon processing inside the service. Claude helped separate this logic into individual strategies: Save10, Save5, and Welcome. This made the code easier to maintain and extend.
+I used Claude Code to refactor coupon logic in `OrderService.CreateOrderAsync` using the Strategy Design Pattern. The coupon logic was separated into `Save10CouponDiscountStrategy`, `Save5CouponDiscountStrategy`, and `WelcomeCouponDiscountStrategy`.
 
-During the resubmission, I also worked on the hardcoded shipping logic. Claude Code helped identify the opportunity to apply the Strategy Pattern. I introduced `IShippingChargeStrategy`, `ExpressShippingChargeStrategy`, and `StandardShippingChargeStrategy`. This separated shipping calculations from `OrderService`.
+During the shipping refactoring, I introduced `IShippingChargeStrategy`, `ExpressShippingChargeStrategy`, and `StandardShippingChargeStrategy`. This separated shipping calculations from the main service and made it easier to add new delivery rules.
 
-I learned that AI-generated code requires careful review. I checked strategy selection, shipping calculations, and existing business rules.
+I reviewed the strategy selection, discount calculations, and shipping conditions instead of accepting generated changes blindly.
 
 ### 2. GitHub Copilot Experience
 
-I used GitHub Copilot to help generate unit tests for order quantity validation. I tested three scenarios: negative quantity, zero quantity, and positive quantity. All three tests passed.
+I used GitHub Copilot to generate unit tests for negative, zero, and positive order quantities. One issue in its initial suggestions was the use of NUnit-style syntax, although the project uses xUnit. I corrected the tests using xUnit attributes and assertions such as `Fact`, `ThrowsAsync`, and `Equal`.
 
-One issue in the initial suggestions was the use of NUnit-style syntax, even though my project uses xUnit. I reviewed and adapted the tests using xUnit attributes and assertions such as `Fact`, `ThrowsAsync`, and `Equal`.
+### 3. Additional Code Review and Improvement
 
-### 3. My Comparison and Learning
+During code review, I identified that product stock was being reduced inside the product-validation loop, before all order validations were completed. I moved the stock update in `OrderService.CreateOrderAsync` until after amount, coupon, tax, shipping, and customer credit validations. This avoids modifying tracked product entities before the order passes these checks.
 
-Claude Code was more useful for understanding and refactoring larger sections of code, while GitHub Copilot helped with repetitive unit tests.
+I rebuilt and tested the project successfully after this correction.
 
-If I had to debug a production issue at 2 AM IST, I would use Claude Code to investigate complex code and Copilot to assist with targeted fixes and tests.
+### 4. My Comparison and Learning
 
-This experience taught me that AI can improve development speed, but reviewing every diff, understanding the code, and testing changes remain the developer's responsibility.
+Claude Code was more useful for larger refactoring tasks, while Copilot helped with focused unit tests. If I had to debug a production issue at 2 AM IST, I would reach for Claude Code first to investigate the problem, then use Copilot for targeted tests and fixes.
+
+I learned that AI suggestions must be reviewed carefully. The developer remains responsible for understanding business rules, checking changes, and running tests.
