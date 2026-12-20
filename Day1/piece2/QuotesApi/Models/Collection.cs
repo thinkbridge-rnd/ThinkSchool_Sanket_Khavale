@@ -3,45 +3,38 @@ using QuotesApi.ValueObject;
 
 namespace QuotesApi.Models;
 
+// Invariants enforced by the aggregate:
+// 1. Collection name must not be empty and must contain 3 to 80 characters.
+// 2. A collection cannot contain more than 50 items.
+// 3. A collection cannot contain duplicate QuoteIds.
 public class Collection
 {
     public int Id { get; private set; }
-
     public string Name { get; private set; }
-
     public int OwnerId { get; private set; }
-
     private readonly List<CollectionItem> _items = new();
-
     public IReadOnlyCollection<CollectionItem> Items =>
         _items.AsReadOnly();
-
     // EF Core constructor
     private Collection()
     {
         Name = string.Empty;
     }
-
     public Collection(string name, int ownerId)
     {
         if (string.IsNullOrWhiteSpace(name))
             throw new ArgumentException(
                 "Collection name cannot be empty.");
-
         name = name.Trim();
-
         if (name.Length < 3 || name.Length > 80)
             throw new ArgumentException(
                 "Collection name must be between 3 and 80 characters.");
-
         if (ownerId <= 0)
             throw new ArgumentException(
                 "Please enter a valid owner ID.");
-
         Name = name;
         OwnerId = ownerId;
     }
-
     public void AddItem(int quoteId)
     {
         if (quoteId <= 0)
