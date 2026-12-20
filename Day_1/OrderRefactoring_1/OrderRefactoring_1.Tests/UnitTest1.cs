@@ -5,11 +5,18 @@ using OrderRefactoring_1.Models;
 using OrderRefactoring_1.Repositories;
 using OrderRefactoring_1.Services;
 using OrderRefactoring_1.Services.Coupons;
+using OrderRefactoring_1.Services.Shipping;
 
 namespace OrderRefactoring_1.Tests;
 
 public class UnitTest1
 {
+    private static readonly IShippingChargeStrategy[] ShippingStrategies =
+    {
+        new ExpressShippingChargeStrategy(),
+        new StandardShippingChargeStrategy()
+    };
+
     // Test 1: Negative quantity must be rejected
     [Fact]
     public async Task CreateOrderAsync_RejectsNegativeQuantityBeforeRepositoryAccess()
@@ -17,7 +24,8 @@ public class UnitTest1
         var service = new OrderService(
             new UnexpectedOrderRepository(),
             NullLogger<OrderService>.Instance,
-            Array.Empty<ICouponDiscountStrategy>());
+            Array.Empty<ICouponDiscountStrategy>(),
+            ShippingStrategies);
 
         var request = CreateRequest(-1);
 
@@ -36,7 +44,8 @@ public class UnitTest1
         var service = new OrderService(
             new UnexpectedOrderRepository(),
             NullLogger<OrderService>.Instance,
-            Array.Empty<ICouponDiscountStrategy>());
+            Array.Empty<ICouponDiscountStrategy>(),
+            ShippingStrategies);
 
         var request = CreateRequest(0);
 
@@ -57,7 +66,8 @@ public class UnitTest1
         var service = new OrderService(
             repository,
             NullLogger<OrderService>.Instance,
-            Array.Empty<ICouponDiscountStrategy>());
+            Array.Empty<ICouponDiscountStrategy>(),
+            ShippingStrategies);
 
         var request = CreateRequest(2);
 
@@ -73,12 +83,61 @@ public class UnitTest1
         Assert.True(repository.OrderSaved);
     }
 
-    private static CreateOrderRequest CreateRequest(int quantity)
+    // Tests 4-7: Shipping charge is selected by delivery type
+    [Theory]
+    [InlineData(true, 1000, 199)]   // Express below free-shipping limit
+    [InlineData(true, 2500, 199)]   // Express above limit is still charged
+    [InlineData(false, 1000, 79)]   // Standard below limit
+    [InlineData(false, 2000, 0)]    // Standard exactly at limit is free
+    public async Task CreateOrderAsync_AppliesShippingChargeForDeliveryType(
+        bool expressDelivery, int productPrice, int expectedShipping)
+    {
+        var service = new OrderService(
+            new FakeOrderRepository(productPrice),
+            NullLogger<OrderService>.Instance,
+            Array.Empty<ICouponDiscountStrategy>(),
+            ShippingStrategies);
+
+        var request = CreateRequest(1, expressDelivery);
+
+        var response = await service.CreateOrderAsync(
+            request, CancellationToken.None);
+
+        Assert.Equal(productPrice, response.SubTotal);
+        Assert.Equal(expectedShipping, response.Shipping);
+    }
+
+    // Test 8: Unregistered delivery type fails with a clear exception
+    [Fact]
+    public async Task CreateOrderAsync_ThrowsWhenShippingStrategyIsNotRegistered()
+    {
+        var repository = new FakeOrderRepository(1000);
+
+        var service = new OrderService(
+            repository,
+            NullLogger<OrderService>.Instance,
+            Array.Empty<ICouponDiscountStrategy>(),
+            new IShippingChargeStrategy[] { new StandardShippingChargeStrategy() });
+
+        var request = CreateRequest(1, expressDelivery: true);
+
+        var exception = await Assert.ThrowsAsync<InvalidOperationException>(
+            () => service.CreateOrderAsync(request, CancellationToken.None));
+
+        Assert.Equal(
+            "No shipping strategy is registered for delivery type 'Express'.",
+            exception.Message);
+        Assert.False(repository.OrderSaved);
+    }
+
+    private static CreateOrderRequest CreateRequest(
+        int quantity, bool expressDelivery = false)
     {
         return new CreateOrderRequest
         {
             CustomerId = 1,
             ShippingAddress = "123 Main Street",
+            ExpressDelivery = expressDelivery,
             Items = new List<CreateOrderLine>
             {
                 new() { ProductId = 1, Quantity = quantity }
@@ -106,6 +165,13 @@ public class UnitTest1
 
     private sealed class FakeOrderRepository : IOrderRepository
     {
+        private readonly decimal _productPrice;
+
+        public FakeOrderRepository(decimal productPrice = 50000)
+        {
+            _productPrice = productPrice;
+        }
+
         public bool OrderSaved { get; private set; }
 
         public Task<Customer?> GetCustomerByIdAsync(
@@ -131,7 +197,7 @@ public class UnitTest1
                 {
                     Id = 1,
                     Name = "Laptop",
-                    Price = 50000,
+                    Price = _productPrice,
                     StockQuantity = 10,
                     IsAvailable = true
                 }

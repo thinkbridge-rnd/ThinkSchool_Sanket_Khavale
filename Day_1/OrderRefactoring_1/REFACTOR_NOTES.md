@@ -205,6 +205,21 @@ if (line.Quantity > product.StockQuantity)
 - Move business rules and calculations into `OrderService`.
 - Keep the code organized so that future changes are easier.
 
+### 16. Hardcoded Shipping Rules in `OrderService`
+
+**Original Problem:**
+- Shipping charges were calculated with an `if / else if / else` block and three constants (`ExpressShipping`, `StandardShipping`, `FreeShippingLimit`) inside `CreateOrderAsync`.
+
+**Consequence:**
+- Every new delivery option or shipping rule change required modifying `OrderService`.
+- The free-shipping rule depended on branch order and was easy to break.
+
+**Fix Applied:**
+- Introduced `IShippingChargeStrategy` with `ExpressShippingChargeStrategy` and `StandardShippingChargeStrategy` in `Services/Shipping`, following the same pattern as the coupon strategies.
+- `OrderService` depends only on `IEnumerable<IShippingChargeStrategy>` (injected via DI) and selects the strategy by `DeliveryType`, using the shared `DeliveryTypes` keys.
+- An unregistered delivery type throws `InvalidOperationException` with a clear message.
+- Existing behavior is preserved: Express is always 199; Standard is free when the pre-discount subtotal is 2000 or more, otherwise 79. The `ExpressDelivery` API field is unchanged.
+
 ---
 
 ## Refactoring Architecture
@@ -242,8 +257,8 @@ The application is divided into three main layers:
 | Successful Order Creation | Completed |
 | Customer Validation | Tested |
 | Credit Limit Validation | Tested |
-| Unit Tests (3) | Pending |
-| Integration Test (1) | Pending |
+| Unit Tests (8) | Completed |
+| Integration Test (1) | Completed |
 
 ---
 

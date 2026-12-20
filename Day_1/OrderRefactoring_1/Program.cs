@@ -4,6 +4,7 @@ using OrderRefactoring_1.Data;
 using OrderRefactoring_1.Repositories;
 using OrderRefactoring_1.Services;
 using OrderRefactoring_1.Services.Coupons;
+using OrderRefactoring_1.Services.Shipping;
 
 
 var builder = WebApplication.CreateBuilder(args);
@@ -23,6 +24,10 @@ builder.Services.AddScoped<IOrderRepository, OrderRepository>();
 builder.Services.AddSingleton<ICouponDiscountStrategy, Save10CouponDiscountStrategy>();
 builder.Services.AddSingleton<ICouponDiscountStrategy, Save5CouponDiscountStrategy>();
 builder.Services.AddSingleton<ICouponDiscountStrategy, WelcomeCouponDiscountStrategy>();
+
+// Register Shipping Charge Strategies
+builder.Services.AddSingleton<IShippingChargeStrategy, ExpressShippingChargeStrategy>();
+builder.Services.AddSingleton<IShippingChargeStrategy, StandardShippingChargeStrategy>();
 
 // Register Order Service
 builder.Services.AddScoped<IOrderService, OrderService>();
