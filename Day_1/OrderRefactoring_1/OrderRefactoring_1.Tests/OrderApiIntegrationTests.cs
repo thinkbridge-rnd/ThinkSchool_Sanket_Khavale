@@ -103,4 +103,27 @@ public class OrderApiIntegrationTests
 
         Assert.Equal(2360m, savedCustomer.CurrentBalance);
     }
+    [Fact]
+    public async Task CreateOrder_ReturnsBadRequestForNegativeQuantity()
+    {
+        await using var factory = new OrderApiFactory();
+        using var client = factory.CreateClient();
+
+        var request = new CreateOrderRequest
+        {
+            CustomerId = 1,
+            ShippingAddress = "123 Integration Test Street",
+            ExpressDelivery = false,
+            Items = new List<CreateOrderLine>
+            {
+                new() { ProductId = 1, Quantity = -1 }
+            }
+        };
+
+        var response = await client.PostAsJsonAsync(
+            "/api/orders",
+            request);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
 }

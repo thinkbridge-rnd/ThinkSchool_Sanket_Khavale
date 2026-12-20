@@ -81,8 +81,75 @@ public class UnitTest1
         Assert.Equal(2, response.Items[0].Quantity);
         Assert.Equal(100000m, response.SubTotal);
         Assert.True(repository.OrderSaved);
+        Assert.Equal(8, repository.Product!.StockQuantity);
     }
 
+    // Test: Stock must remain unchanged when customer credit is exceeded
+    [Fact]
+    public async Task CreateOrderAsync_DoesNotDecreaseStockWhenCreditLimitExceeded()
+    {
+        var repository = new FakeOrderRepository(
+            productPrice: 50000,
+            creditLimit: 100000);
+
+        var service = new OrderService(
+            repository,
+            NullLogger<OrderService>.Instance,
+            Array.Empty<ICouponDiscountStrategy>(),
+            ShippingStrategies);
+
+        var request = CreateRequest(2);
+
+        var exception = await Assert.ThrowsAsync<InvalidOperationException>(
+            () => service.CreateOrderAsync(request, CancellationToken.None));
+
+        Assert.Equal(
+            "Order exceeds available customer credit.",
+            exception.Message);
+
+        Assert.Equal(10, repository.Product!.StockQuantity);
+        Assert.False(repository.OrderSaved);
+    }
+    // Test: Zero product ID must be rejected
+    [Fact]
+    public async Task CreateOrderAsync_RejectsZeroProductId()
+    {
+        var service = new OrderService(
+            new UnexpectedOrderRepository(),
+            NullLogger<OrderService>.Instance,
+            Array.Empty<ICouponDiscountStrategy>(),
+            ShippingStrategies);
+
+        var request = CreateRequest(1);
+        request.Items![0].ProductId = 0;
+
+        var exception = await Assert.ThrowsAsync<ArgumentException>(
+            () => service.CreateOrderAsync(request, CancellationToken.None));
+
+        Assert.Equal(
+            "Product ID and quantity must be valid.",
+            exception.Message);
+    }
+    // Test: Negative product ID must be rejected
+    [Fact]
+    public async Task CreateOrderAsync_RejectsNegativeProductId()
+    {
+        var service = new OrderService(
+            new UnexpectedOrderRepository(),
+            NullLogger<OrderService>.Instance,
+            Array.Empty<ICouponDiscountStrategy>(),
+            ShippingStrategies);
+
+        var request = CreateRequest(1);
+        request.Items![0].ProductId = -1;
+
+        var exception = await Assert.ThrowsAsync<ArgumentException>(
+            () => service.CreateOrderAsync(request, CancellationToken.None));
+
+        Assert.Equal(
+            "Product ID and quantity must be valid.",
+            exception.Message);
+    }
     // Tests 4-7: Shipping charge is selected by delivery type
     [Theory]
     [InlineData(true, 1000, 199)]   // Express below free-shipping limit
@@ -166,10 +233,14 @@ public class UnitTest1
     private sealed class FakeOrderRepository : IOrderRepository
     {
         private readonly decimal _productPrice;
-
-        public FakeOrderRepository(decimal productPrice = 50000)
+        private readonly decimal _creditLimit;
+        public Product? Product { get; private set; }
+        public FakeOrderRepository(
+            decimal productPrice = 50000,
+            decimal creditLimit = 500000)
         {
             _productPrice = productPrice;
+            _creditLimit = creditLimit;
         }
 
         public bool OrderSaved { get; private set; }
@@ -183,7 +254,7 @@ public class UnitTest1
                 Name = "Ganesh",
                 Email = "ganesh@gmail.com",
                 IsActive = true,
-                CreditLimit = 500000,
+                CreditLimit = _creditLimit,
                 CurrentBalance = 0
             });
         }
@@ -191,16 +262,17 @@ public class UnitTest1
         public Task<List<Product>> GetProductsByIdsAsync(
             List<int> productIds, CancellationToken cancellationToken)
         {
+            Product = new Product
+            {
+                Id = 1,
+                Name = "Laptop",
+                Price = _productPrice,
+                StockQuantity = 10,
+                IsAvailable = true
+            };
             return Task.FromResult(new List<Product>
             {
-                new Product
-                {
-                    Id = 1,
-                    Name = "Laptop",
-                    Price = _productPrice,
-                    StockQuantity = 10,
-                    IsAvailable = true
-                }
+                Product
             });
         }
 
