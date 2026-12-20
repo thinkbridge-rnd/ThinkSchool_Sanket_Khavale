@@ -1,8 +1,8 @@
-
 using OrderRefactoring_1.DTOs;
 using OrderRefactoring_1.Models;
 using OrderRefactoring_1.Repositories;
 using OrderRefactoring_1.Services.Coupons;
+using OrderRefactoring_1.Services.Shipping;
 
 namespace OrderRefactoring_1.Services
 {
@@ -11,21 +11,20 @@ namespace OrderRefactoring_1.Services
         private readonly IOrderRepository _repository;
         private readonly ILogger<OrderService> _logger;
         private readonly IEnumerable<ICouponDiscountStrategy> _couponDiscountStrategies;
-
+        private readonly IEnumerable<IShippingChargeStrategy> _shippingChargeStrategies;
         private const decimal TaxRate = 0.18m;
-        private const decimal ExpressShipping = 199m;
-        private const decimal StandardShipping = 79m;
-        private const decimal FreeShippingLimit = 2000m;
         private const decimal MaximumOrderAmount = 1000000m;
 
         public OrderService(
             IOrderRepository repository,
             ILogger<OrderService> logger,
-            IEnumerable<ICouponDiscountStrategy> couponDiscountStrategies)
+            IEnumerable<ICouponDiscountStrategy> couponDiscountStrategies,
+            IEnumerable<IShippingChargeStrategy> shippingChargeStrategies)
         {
             _repository = repository;
             _logger = logger;
             _couponDiscountStrategies = couponDiscountStrategies;
+            _shippingChargeStrategies = shippingChargeStrategies;
         }
 
         public async Task<CreateOrderResponse> CreateOrderAsync(
@@ -38,7 +37,7 @@ namespace OrderRefactoring_1.Services
 
             if (request.CustomerId <= 0)
                 throw new ArgumentException(
-                    "Customer id is required.");
+                    "Customer id is not valid.");
 
             if (request.Items == null || request.Items.Count == 0)
                 throw new ArgumentException(
@@ -154,11 +153,7 @@ namespace OrderRefactoring_1.Services
                 });
 
                 productNames.Add(product.Name);
-
-                // Update tracked product stock
-                product.StockQuantity -= line.Quantity;
             }
-
             // 6. Validate order amount
             if (subTotal <= 0)
                 throw new ArgumentException(
@@ -199,20 +194,16 @@ namespace OrderRefactoring_1.Services
             decimal taxAmount = taxableAmount * TaxRate;
 
             // 9. Calculate shipping
-            decimal shipping;
+            var deliveryType = request.ExpressDelivery
+                ? DeliveryTypes.Express
+                : DeliveryTypes.Standard;
 
-            if (request.ExpressDelivery)
-            {
-                shipping = ExpressShipping;
-            }
-            else if (subTotal >= FreeShippingLimit)
-            {
-                shipping = 0;
-            }
-            else
-            {
-                shipping = StandardShipping;
-            }
+            var shippingStrategy = _shippingChargeStrategies
+                .FirstOrDefault(x => x.DeliveryType == deliveryType)
+                ?? throw new InvalidOperationException(
+                    $"No shipping strategy is registered for delivery type '{deliveryType}'.");
+
+            decimal shipping = shippingStrategy.CalculateShipping(subTotal);
 
             // 10. Calculate final total
             decimal total = taxableAmount + taxAmount + shipping;
@@ -229,6 +220,12 @@ namespace OrderRefactoring_1.Services
 
             // 12. Create order
             var now = DateTime.UtcNow;
+
+            foreach (var line in requestedItems)
+            {
+                var product = productLookup[line.ProductId];
+                product.StockQuantity -= line.Quantity;
+            }
 
             var order = new Order
             {
@@ -248,6 +245,7 @@ namespace OrderRefactoring_1.Services
 
             // 13. Update customer balance
             customer.CurrentBalance += total;
+            availableCredit = customer.CreditLimit - customer.CurrentBalance;
 
             // 14. Save all changes together
             await _repository.SaveOrderAsync(
@@ -293,7 +291,8 @@ namespace OrderRefactoring_1.Services
                 Discount = discountAmount,
                 Tax = taxAmount,
                 Shipping = shipping,
-                GrandTotal = total
+                GrandTotal = total,
+                AvailableCredit = availableCredit
             };
         }
     }
