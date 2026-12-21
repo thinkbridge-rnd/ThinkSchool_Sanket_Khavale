@@ -54,8 +54,10 @@
         [totalPages]="store.totalPages()"
         [hasPrevious]="store.hasPreviousPage()"
         [hasNext]="store.hasNextPage()"
+        [pageSize]="store.pageSize()"
         (previous)="previousPage()"
         (next)="nextPage()"
+        (pageSizeChange)="store.setPageSize($event)"
       />
     }
   </section>

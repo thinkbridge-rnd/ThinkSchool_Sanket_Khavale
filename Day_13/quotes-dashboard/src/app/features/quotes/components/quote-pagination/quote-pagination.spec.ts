@@ -17,6 +17,7 @@ describe('QuotePagination', () => {
     fixture.componentRef.setInput('totalPages', totalPages);
     fixture.componentRef.setInput('hasPrevious', page > 1);
     fixture.componentRef.setInput('hasNext', page < totalPages);
+    fixture.componentRef.setInput('pageSize', 20);
     await fixture.whenStable();
   }
 

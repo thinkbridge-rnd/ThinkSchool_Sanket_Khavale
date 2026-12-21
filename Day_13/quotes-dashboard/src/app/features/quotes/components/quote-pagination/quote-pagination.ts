@@ -1,8 +1,8 @@
 import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
 
 /**
- * Previous / Next and "Page X of Y", from the store's page and the API's
- * totalCount. Presentational only.
+ * Previous / Next navigation, page status, and page-size selection.
+ * Presentational only.
  */
 @Component({
   selector: 'app-quote-pagination',
@@ -15,7 +15,14 @@ export class QuotePagination {
   readonly totalPages = input.required<number>();
   readonly hasPrevious = input.required<boolean>();
   readonly hasNext = input.required<boolean>();
+  readonly pageSize = input.required<number>();
 
   readonly previous = output<void>();
   readonly next = output<void>();
+  readonly pageSizeChange = output<number>();
+
+  onPageSizeChange(event: Event): void {
+    const size = Number((event.target as HTMLSelectElement).value);
+    this.pageSizeChange.emit(size);
+  }
 }

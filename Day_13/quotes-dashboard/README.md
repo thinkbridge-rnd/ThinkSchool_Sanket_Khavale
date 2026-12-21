@@ -27,6 +27,7 @@ The application uses standalone Angular components and does not depend on NgModu
 - Filter quotes by all, most liked, or random.
 - Display dashboard summary information.
 - Navigate between pages using Previous and Next controls.
+- Select the page size (10, 20, 50, or 100 quotes per page).
 - Display loading placeholders while data is being fetched.
 - Show error messages with a Retry action.
 - Handle empty pages and no-search-results states.
