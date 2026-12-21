@@ -19,8 +19,10 @@ import { AuthApiService } from '../../../../core/auth/auth-api.service';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { RefreshTokenStorage } from '../../../../core/auth/refresh-token-storage';
 import { authInterceptor } from '../../../../core/interceptors/auth.interceptor';
-import { QuotePageResponse } from '../../../../core/models/quote.models';
+import { QuotePageResponse, QuoteResponse } from '../../../../core/models/quote.models';
 import { QuoteLikesApiService } from '../../services/quote-likes-api.service';
+import { QuoteDetailStore } from '../../state/quote-detail.store';
+import { installDialogTestDouble } from '../../../../../testing/dialog-test-double';
 import { DEFAULT_PAGE_SIZE, QuotesStore } from '../../state/quotes.store';
 import { DashboardPage } from './dashboard-page';
 
@@ -45,6 +47,7 @@ async function apiPage(page: number): Promise<QuotePageResponse> {
 
 let backendUp = false;
 beforeAll(async () => {
+  installDialogTestDouble(); // jsdom has no <dialog>.showModal()
   try {
     backendUp = (await fetch(`${BACKEND}/health`)).ok;
   } catch {
@@ -279,6 +282,59 @@ describe('DashboardPage (integration, real backend)', () => {
     expect(nextButton().disabled).toBe(true);
     expect(pageStatus()).toBe(`Page ${totalPages} of ${totalPages}`);
     console.log('[verify] pagination: pages', totalPages, '| last page items', last.items.length);
+  });
+
+  it('detail modal: closed first; "View details" opens it with the real GET /api/quotes/{id}; a quick second pick wins; Close and Escape close it', async () => {
+    await createReady();
+    const detail = TestBed.inject(QuoteDetailStore);
+    const panel = () => el.querySelector<HTMLDialogElement>('dialog.quote-detail-dialog')!;
+    const detailsButtons = () => Array.from(el.querySelectorAll<HTMLButtonElement>('button.quote-card__details'));
+
+    expect(panel().open).toBe(false);
+
+    const loaded = store.quotes();
+    const first = loaded[0];
+    const last = loaded[loaded.length - 1];
+
+    // Two picks in a row, before the modal renders: the first request is still pending when the second starts.
+    detailsButtons()[0].click();
+    detailsButtons()[loaded.length - 1].click();
+    fixture.detectChanges();
+    expect(detail.selectedId()).toBe(last.id);
+    expect(panel().open).toBe(true);
+    expect(document.activeElement).toBe(el.querySelector('#quote-detail-heading'));
+    await waitFor(() => detail.status() === 'ready', 'detail loaded');
+
+    const api = (await (await fetch(`${BACKEND}/api/quotes/${last.id}`)).json()) as QuoteResponse;
+    expect(detail.quote()?.id).toBe(last.id);
+    expect(panel().querySelector('.quote-detail__text')?.textContent).toContain(api.text);
+    expect(panel().querySelector('.quote-detail__author')?.textContent).toContain(api.author);
+    expect(panel().textContent).toContain(`#${api.id}`);
+    if (first.text !== last.text) {
+      expect(panel().querySelector('.quote-detail__text')?.textContent).not.toContain(first.text);
+    }
+    expect(cards()[loaded.length - 1].querySelector('.quote-card--selected')).not.toBeNull();
+    expect(cards()[0].querySelector('.quote-card--selected')).toBeNull();
+
+    // The list, search and pagination are untouched by the detail modal.
+    expect(cards()).toHaveLength(loaded.length);
+    expect(nextButton().disabled).toBe(false);
+
+    Array.from(panel().querySelectorAll('button')).find((b) => b.textContent?.trim() === 'Close')!.click();
+    await fixture.whenStable();
+    expect(detail.status()).toBe('idle');
+    expect(panel().open).toBe(false);
+    expect(el.querySelector('.quote-card--selected')).toBeNull();
+
+    // Escape (the dialog's cancel event) closes it too.
+    detailsButtons()[0].click();
+    await waitFor(() => detail.status() === 'ready', 'detail loaded again');
+    expect(panel().open).toBe(true);
+    panel().dispatchEvent(new Event('cancel', { cancelable: true }));
+    await fixture.whenStable();
+    expect(detail.status()).toBe('idle');
+    expect(panel().open).toBe(false);
+    console.log('[verify] detail race: picked', first.id, 'then', last.id, '-> panel shows', api.id);
   });
 
   it('a page past the end: the real API returns no items -> empty state with "Go to the first page"', async () => {

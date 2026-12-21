@@ -41,10 +41,12 @@
       [canLike]="store.canLike()"
       [likePendingIds]="store.likePendingIds()"
       [likeFeedback]="store.likeFeedback()"
+      [selectedId]="detail.selectedId()"
       (retry)="store.reload()"
       (clearSearch)="store.clearSearch()"
       (firstPage)="firstPage()"
-      (toggleLike)="store.toggleLike($event)"
+      (toggleLike)="toggleLike($event)"
+      (viewDetails)="detail.select($event)"
     />
 
     <!-- totalPages is 0 until the API has reported totalCount (first load, or it failed). -->
@@ -61,4 +63,14 @@
       />
     }
   </section>
+
+  <!-- Modal: opens while a quote is selected; Close, Escape and the backdrop all clear the selection. -->
+  <app-quote-detail
+    [status]="detail.status()"
+    [quote]="detail.quote()"
+    [error]="detail.error()"
+    [canLike]="store.canLike()"
+    (retry)="detail.reload()"
+    (dismiss)="detail.clearSelection()"
+  />
 </div>

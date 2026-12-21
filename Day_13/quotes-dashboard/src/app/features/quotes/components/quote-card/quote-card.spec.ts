@@ -107,6 +107,25 @@ describe('QuoteCard', () => {
     expect(likeButton()?.textContent?.trim()).toBe('Unliking…');
   });
 
+  it('"View details" emits the quote id; a selected card is marked and says so', async () => {
+    const details: number[] = [];
+    fixture.componentInstance.viewDetails.subscribe((id) => details.push(id));
+    const detailsButton = () => el.querySelector<HTMLButtonElement>('button.quote-card__details')!;
+
+    await render({ canLike: false });
+    expect(detailsButton().textContent?.trim()).toBe('View details');
+    expect(detailsButton().getAttribute('aria-label')).toBe(`View details of the quote by ${INPUT_QUOTE.author}`);
+    expect(el.querySelector('.quote-card--selected')).toBeNull();
+    detailsButton().click();
+    expect(details).toEqual([42]);
+    expect(emitted).toEqual([]); // not a like
+
+    fixture.componentRef.setInput('selected', true);
+    await fixture.whenStable();
+    expect(el.querySelector('.quote-card--selected')?.getAttribute('aria-current')).toBe('true');
+    expect(detailsButton().textContent?.trim()).toBe('Showing details');
+  });
+
   it('feedback: errors use role="alert", other messages role="status", each with its own style', async () => {
     const cases: [LikeFeedback['kind'], string, string][] = [
       ['error', 'alert--error', 'alert'],

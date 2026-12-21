@@ -1,0 +1,83 @@
+<dialog
+  #dialog
+  class="quote-detail-dialog"
+  aria-labelledby="quote-detail-heading"
+  (cancel)="onCancel($event)"
+  (click)="onDialogClick($event)"
+>
+  <section class="quote-detail">
+    <div class="quote-detail__header">
+      <h2 id="quote-detail-heading" class="quote-detail__heading" tabindex="-1" #heading>
+        Quote details
+      </h2>
+      <button
+        type="button"
+        class="btn btn--ghost quote-detail__close"
+        aria-label="Close quote details"
+        (click)="dismiss.emit()"
+      >
+        Close
+      </button>
+    </div>
+
+    @switch (status()) {
+      @case ('idle') {
+        <app-state-message
+          title="No quote selected"
+          message="Choose “View details” on a quote to see it here."
+        />
+      }
+      @case ('loading') {
+        <p class="visually-hidden" role="status">Loading quote details…</p>
+        <div class="quote-detail__skeleton" aria-hidden="true">
+          <span class="skeleton-line skeleton-line--wide"></span>
+          <span class="skeleton-line"></span>
+          <span class="skeleton-line skeleton-line--short"></span>
+        </div>
+      }
+      @case ('error') {
+        <app-state-message
+          tone="error"
+          title="Quote details could not be loaded"
+          [message]="error()"
+          actionLabel="Retry"
+          (action)="retry.emit()"
+        />
+      }
+      @case ('not-found') {
+        <app-state-message
+          title="Quote not found"
+          message="The Quotes API has no quote with this id. It may have been deleted."
+        />
+      }
+      @case ('ready') {
+        @if (quote(); as q) {
+          <article class="quote-detail__body">
+            <blockquote class="quote-detail__text">
+              <p>{{ q.text }}</p>
+            </blockquote>
+            <p class="quote-detail__author">{{ q.author }}</p>
+            <dl class="quote-detail__facts">
+              <div>
+                <dt>Quote</dt>
+                <dd>#{{ q.id }}</dd>
+              </div>
+              <div>
+                <dt>Likes</dt>
+                <dd class="quote-detail__likes">{{ likeCountLabel() }}</dd>
+              </div>
+              @if (canLike()) {
+                <div>
+                  <dt>Your like</dt>
+                  <dd class="quote-detail__liked">
+                    {{ q.isLikedByCurrentUser ? 'You like this quote' : 'Not liked yet' }}
+                  </dd>
+                </div>
+              }
+            </dl>
+          </article>
+        }
+      }
+    }
+  </section>
+</dialog>

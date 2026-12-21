@@ -1,0 +1,124 @@
+:host {
+  display: contents;
+}
+
+// Native modal dialog: centred by the browser's top layer. No padding on the
+// dialog itself, so a click on the dialog element means a click on the backdrop.
+.quote-detail-dialog {
+  width: min(36rem, calc(100vw - 2 * var(--space-4)));
+  max-height: calc(100vh - 2 * var(--space-4));
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-lg);
+  background: transparent;
+  color: inherit;
+  overflow: auto;
+
+  &::backdrop {
+    background: rgb(31 29 26 / 55%);
+  }
+}
+
+.quote-detail {
+  display: grid;
+  gap: var(--space-4);
+  padding: var(--space-5);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-card);
+}
+
+.quote-detail__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.quote-detail__heading {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--font-size-lg);
+  scroll-margin-top: var(--space-4);
+}
+
+.quote-detail__close {
+  padding: var(--space-1) var(--space-3);
+  font-size: var(--font-size-sm);
+}
+
+.quote-detail__body {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.quote-detail__text {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--font-size-lg);
+  line-height: 1.55;
+
+  p {
+    margin: 0;
+  }
+}
+
+.quote-detail__author {
+  margin: 0;
+  font-weight: 600;
+  color: var(--color-text-muted);
+  overflow-wrap: anywhere;
+
+  &::before {
+    content: '— ';
+  }
+}
+
+.quote-detail__facts {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--color-border);
+  font-size: var(--font-size-sm);
+
+  div {
+    display: flex;
+    justify-content: space-between;
+    gap: var(--space-3);
+  }
+
+  dt {
+    color: var(--color-text-muted);
+  }
+
+  dd {
+    margin: 0;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+// Static placeholders (no animation), like the quote list skeletons.
+.quote-detail__skeleton {
+  display: grid;
+  gap: var(--space-3);
+  min-height: 8rem;
+}
+
+.skeleton-line {
+  display: block;
+  width: 80%;
+  height: 0.9rem;
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-muted);
+}
+
+.skeleton-line--wide {
+  width: 95%;
+}
+
+.skeleton-line--short {
+  width: 40%;
+}

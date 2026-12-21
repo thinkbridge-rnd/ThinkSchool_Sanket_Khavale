@@ -2,26 +2,30 @@ import { ChangeDetectionStrategy, Component, ElementRef, computed, inject, viewC
 import { RouterLink } from '@angular/router';
 
 import { AuthService } from '../../../../core/auth/auth.service';
+import { QuoteDetail } from '../../components/quote-detail/quote-detail';
 import { QuoteList } from '../../components/quote-list/quote-list';
 import { QuotePagination } from '../../components/quote-pagination/quote-pagination';
 import { QuoteToolbar } from '../../components/quote-toolbar/quote-toolbar';
 import { QuoteSummary, SummaryCards } from '../../components/summary-cards/summary-cards';
+import { QuoteDetailStore } from '../../state/quote-detail.store';
 import { QuotesStore } from '../../state/quotes.store';
 
 /**
  * The dashboard at `/`. It owns no data: QuotesStore holds the quotes, search,
- * filter, page and like state; AuthService holds who is signed in. This page
- * wires them to presentational components and derives the summary.
+ * filter, page and like state; QuoteDetailStore holds the selected quote's
+ * detail; AuthService holds who is signed in. This page wires them to
+ * presentational components and derives the summary.
  */
 @Component({
   selector: 'app-dashboard-page',
-  imports: [RouterLink, SummaryCards, QuoteToolbar, QuoteList, QuotePagination],
+  imports: [RouterLink, SummaryCards, QuoteToolbar, QuoteList, QuotePagination, QuoteDetail],
   templateUrl: './dashboard-page.html',
   styleUrl: './dashboard-page.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class DashboardPage {
   protected readonly store = inject(QuotesStore);
+  protected readonly detail = inject(QuoteDetailStore);
   private readonly auth = inject(AuthService);
 
   protected readonly isAuthenticated = this.auth.isAuthenticated;
@@ -63,6 +67,20 @@ export class DashboardPage {
   protected firstPage(): void {
     this.store.goToPage(1);
     this.focusResults();
+  }
+
+  /**
+   * Likes run through QuotesStore as before. If the liked quote is open in the
+   * detail modal, the modal re-reads it from GET /api/quotes/{id} so its like
+   * count and state come from the server too. 'warning' means the like was saved
+   * but like-status failed, so the server state changed in that case as well.
+   */
+  protected async toggleLike(quoteId: number): Promise<void> {
+    await this.store.toggleLike(quoteId);
+    const outcome = this.store.likeFeedback().get(quoteId)?.kind;
+    if (this.detail.selectedId() === quoteId && (outcome === 'success' || outcome === 'warning')) {
+      this.detail.reload();
+    }
   }
 
   /**
