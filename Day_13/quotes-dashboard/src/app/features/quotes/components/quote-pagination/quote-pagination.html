@@ -1,0 +1,25 @@
+<nav class="pagination" aria-label="Quote pages">
+  <button
+    type="button"
+    class="btn btn--secondary pagination__previous"
+    aria-label="Previous page"
+    [disabled]="!hasPrevious()"
+    (click)="previous.emit()"
+  >
+    <span aria-hidden="true">&larr;</span> Previous
+  </button>
+
+  <p class="pagination__status">
+    Page <strong>{{ page() }}</strong> of <strong>{{ totalPages() }}</strong>
+  </p>
+
+  <button
+    type="button"
+    class="btn btn--secondary pagination__next"
+    aria-label="Next page"
+    [disabled]="!hasNext()"
+    (click)="next.emit()"
+  >
+    Next <span aria-hidden="true">&rarr;</span>
+  </button>
+</nav>

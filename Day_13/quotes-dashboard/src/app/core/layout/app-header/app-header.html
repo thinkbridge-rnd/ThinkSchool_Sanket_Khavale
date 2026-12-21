@@ -1,0 +1,56 @@
+<header class="app-header">
+  <div class="app-header__bar">
+    <a class="app-header__brand" routerLink="/">
+      <span class="app-header__mark" aria-hidden="true">&ldquo;</span>
+      Quotes Explorer
+    </a>
+
+    <nav class="app-header__nav" aria-label="Main">
+      <a
+        routerLink="/"
+        routerLinkActive="is-active"
+        [routerLinkActiveOptions]="{ exact: true }"
+        ariaCurrentWhenActive="page"
+      >
+        Quotes
+      </a>
+    </nav>
+
+    <div class="app-header__account">
+      @switch (authMode()) {
+        @case ('anonymous') {
+          <a class="btn btn--ghost" routerLink="/login">Log in</a>
+          <a class="btn btn--primary" routerLink="/register">Register</a>
+        }
+        @default {
+          <!-- 'internal' or 'entra': AuthService.logout() handles either. -->
+          <span class="app-header__user" [title]="displayName() ?? ''">
+            Signed in as <strong>{{ displayName() ?? 'your account' }}</strong>
+          </span>
+          <button
+            type="button"
+            class="btn btn--secondary app-header__logout"
+            [disabled]="loggingOut()"
+            (click)="logout()"
+          >
+            {{ authMode() === 'entra' ? 'Sign out of Microsoft' : 'Log out' }}
+          </button>
+        }
+      }
+    </div>
+  </div>
+
+  @if (logoutNotice(); as notice) {
+    <div
+      class="alert app-header__notice"
+      [class.alert--success]="notice.tone === 'success'"
+      [class.alert--warning]="notice.tone === 'warning'"
+      role="status"
+    >
+      <span>{{ notice.message }}</span>
+      <button type="button" class="app-header__dismiss" aria-label="Dismiss message" (click)="dismissNotice()">
+        <span aria-hidden="true">&times;</span>
+      </button>
+    </div>
+  }
+</header>

@@ -1,0 +1,61 @@
+@switch (status()) {
+  @case ('error') {
+    <app-state-message
+      tone="error"
+      title="Quotes could not be loaded"
+      [message]="error()"
+      actionLabel="Retry"
+      (action)="retry.emit()"
+    />
+  }
+  @case ('empty') {
+    @if (page() > 1) {
+      <app-state-message
+        title="No quotes to show on this page."
+        message="This page is past the last page of quotes."
+        actionLabel="Go to the first page"
+        (action)="firstPage.emit()"
+      />
+    } @else {
+      <app-state-message title="No quotes to show on this page." message="The Quotes API returned no quotes." />
+    }
+  }
+  @case ('ready') {
+    @if (quotes().length === 0) {
+      <app-state-message
+        [title]="noMatchTitle()"
+        message="The search covers the quotes on this page. Try another word, or clear the search."
+        actionLabel="Clear search"
+        (action)="clearSearch.emit()"
+      />
+    } @else {
+      <ul class="quote-list">
+        @for (quote of quotes(); track quote.id) {
+          <li>
+            <app-quote-card
+              [quote]="quote"
+              [canLike]="canLike()"
+              [pending]="likePendingIds().has(quote.id)"
+              [feedback]="likeFeedback().get(quote.id) ?? null"
+              (toggleLike)="toggleLike.emit($event)"
+            />
+          </li>
+        }
+      </ul>
+    }
+  }
+  @default {
+    <!-- 'idle' (before the first request) and 'loading' -->
+    <p class="visually-hidden" role="status">Loading quotes…</p>
+    <ul class="quote-list" aria-hidden="true">
+      @for (item of skeletons; track item) {
+        <li class="skeleton-card">
+          <span class="skeleton-line skeleton-line--wide"></span>
+          <span class="skeleton-line"></span>
+          <span class="skeleton-line skeleton-line--short"></span>
+          <span class="skeleton-footer"></span>
+        </li>
+      }
+    </ul>
+  }
+}

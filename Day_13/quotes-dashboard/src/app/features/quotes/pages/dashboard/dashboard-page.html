@@ -1,0 +1,62 @@
+<div class="dashboard">
+  <section class="hero" aria-labelledby="dashboard-title">
+    <h1 id="dashboard-title">Discover words that inspire.</h1>
+    @if (isAuthenticated()) {
+      <p class="hero__welcome">
+        Welcome back, <strong>{{ displayName() ?? 'reader' }}</strong>. Like the quotes that speak to you.
+      </p>
+    } @else {
+      <p class="hero__welcome">
+        Browse quotes from the Quotes API. <a routerLink="/login">Log in</a> or
+        <a routerLink="/register">create an account</a> to like quotes.
+      </p>
+    }
+  </section>
+
+  @if (!isAuthenticated() && sessionError(); as message) {
+    <div class="alert alert--warning" role="status">{{ message }}</div>
+  }
+
+  <app-summary-cards [summary]="summary()" />
+
+  <app-quote-toolbar
+    [query]="store.searchQuery()"
+    [filter]="store.filter()"
+    [loadedCount]="store.loadedCount()"
+    (queryChange)="store.setSearchQuery($event)"
+    (clearSearch)="store.clearSearch()"
+    (filterChange)="store.setFilter($event)"
+    (pickRandom)="store.pickRandomQuote()"
+  />
+
+  <section class="results" aria-labelledby="results-heading">
+    <h2 id="results-heading" class="results__heading" tabindex="-1" #resultsHeading>Quotes</h2>
+
+    <app-quote-list
+      [status]="store.status()"
+      [error]="store.error()"
+      [quotes]="store.filteredQuotes()"
+      [searchQuery]="store.searchQuery()"
+      [page]="store.page()"
+      [canLike]="store.canLike()"
+      [likePendingIds]="store.likePendingIds()"
+      [likeFeedback]="store.likeFeedback()"
+      (retry)="store.reload()"
+      (clearSearch)="store.clearSearch()"
+      (firstPage)="firstPage()"
+      (toggleLike)="store.toggleLike($event)"
+    />
+
+    <!-- totalPages is 0 until the API has reported totalCount (first load, or it failed). -->
+    @if (store.totalPages() > 0) {
+      <app-quote-pagination
+        [page]="store.page()"
+        [totalPages]="store.totalPages()"
+        [hasPrevious]="store.hasPreviousPage()"
+        [hasNext]="store.hasNextPage()"
+        (previous)="previousPage()"
+        (next)="nextPage()"
+      />
+    }
+  </section>
+</div>

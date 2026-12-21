@@ -1,0 +1,13 @@
+<div
+  class="state-message"
+  [class.state-message--error]="tone() === 'error'"
+  [attr.role]="tone() === 'error' ? 'alert' : 'status'"
+>
+  <p class="state-message__title">{{ title() }}</p>
+  @if (message(); as text) {
+    <p class="state-message__text">{{ text }}</p>
+  }
+  @if (actionLabel(); as label) {
+    <button type="button" class="btn btn--primary" (click)="action.emit()">{{ label }}</button>
+  }
+</div>

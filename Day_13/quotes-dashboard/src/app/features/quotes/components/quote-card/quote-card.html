@@ -1,0 +1,43 @@
+<article class="quote-card" [class.quote-card--liked]="quote().isLikedByCurrentUser">
+  <span class="quote-card__mark" aria-hidden="true">&ldquo;</span>
+  <blockquote class="quote-card__text">
+    <p>{{ quote().text }}</p>
+  </blockquote>
+  <p class="quote-card__author">{{ quote().author }}</p>
+
+  <div class="quote-card__footer">
+    <span class="quote-card__count">
+      <span class="quote-card__heart" aria-hidden="true">{{ quote().isLikedByCurrentUser ? '♥' : '♡' }}</span>
+      <span class="quote-card__likes">{{ likeCountLabel() }}</span>
+    </span>
+
+    @if (canLike()) {
+      <button
+        type="button"
+        class="btn quote-card__like"
+        [class.btn--primary]="!quote().isLikedByCurrentUser"
+        [class.btn--secondary]="quote().isLikedByCurrentUser"
+        [attr.aria-label]="buttonAccessibleName()"
+        [disabled]="pending()"
+        (click)="onToggle()"
+      >
+        {{ buttonLabel() }}
+      </button>
+    } @else {
+      <a class="quote-card__login" routerLink="/login" [attr.aria-label]="loginAccessibleName()">Log in to like</a>
+    }
+  </div>
+
+  @if (feedback(); as message) {
+    <p
+      class="alert quote-card__feedback"
+      [class.alert--success]="message.kind === 'success'"
+      [class.alert--warning]="message.kind === 'warning'"
+      [class.alert--error]="message.kind === 'error'"
+      [class.alert--info]="message.kind === 'login-required'"
+      [attr.role]="message.kind === 'error' ? 'alert' : 'status'"
+    >
+      {{ message.message }}
+    </p>
+  }
+</article>

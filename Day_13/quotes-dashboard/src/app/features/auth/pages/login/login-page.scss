@@ -1,0 +1,47 @@
+// Layout and form classes (.auth-page, .auth-card, .field, .btn, .alert) are shared
+// with RegisterPage and live in src/styles/_auth.scss and _forms.scss.
+:host {
+  display: block;
+}
+
+.status {
+  margin: 0;
+  color: var(--color-text-muted);
+}
+
+.divider {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin: var(--space-6) 0 var(--space-4);
+  color: var(--color-text-muted);
+  font-size: 0.85rem;
+
+  &::before,
+  &::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: var(--color-border);
+  }
+}
+
+.microsoft-note {
+  margin-top: var(--space-2);
+}
+
+.microsoft-continue {
+  margin-bottom: var(--space-4);
+}
+
+.microsoft-problems {
+  margin: var(--space-1) 0 0;
+  padding-left: var(--space-6);
+  font-size: 0.85rem;
+  color: var(--color-text-muted);
+}
+
+.browse-quotes {
+  margin-bottom: var(--space-3);
+  text-decoration: none;
+}

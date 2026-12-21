@@ -1,0 +1,14 @@
+<div class="stat-card">
+  <p class="stat-card__label">{{ label() }}</p>
+  <p class="stat-card__value">
+    @if (value() !== null) {
+      {{ value() | number }}
+    } @else {
+      <span aria-hidden="true">&mdash;</span>
+      <span class="visually-hidden">Not loaded yet</span>
+    }
+  </p>
+  @if (hint(); as text) {
+    <p class="stat-card__hint">{{ text }}</p>
+  }
+</div>

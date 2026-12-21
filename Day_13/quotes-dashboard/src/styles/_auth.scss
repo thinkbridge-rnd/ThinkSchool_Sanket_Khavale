@@ -1,0 +1,45 @@
+// Layout shared by the login and register pages.
+.auth-page {
+  display: grid;
+  justify-items: center;
+  padding: var(--space-10) var(--space-4);
+}
+
+.auth-card {
+  width: 100%;
+  max-width: 26rem;
+  padding: var(--space-8);
+  background: var(--color-surface);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-card);
+
+  h1 {
+    margin: 0;
+    font-family: var(--font-display);
+    font-size: 1.75rem;
+  }
+}
+
+.auth-card__header {
+  margin-bottom: var(--space-6);
+
+  .brand {
+    margin: 0 0 var(--space-1);
+    font-size: 0.8rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--color-primary);
+  }
+}
+
+.auth-card__footer {
+  margin: var(--space-6) 0 0;
+  text-align: center;
+}
+
+@media (max-width: 480px) {
+  .auth-card {
+    padding: var(--space-6) var(--space-4);
+  }
+}
