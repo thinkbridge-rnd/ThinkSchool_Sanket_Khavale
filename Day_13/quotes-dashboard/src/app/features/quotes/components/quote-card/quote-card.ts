@@ -19,7 +19,7 @@ import { LikeFeedback } from '../../state/quotes.store';
 })
 export class QuoteCard {
   readonly quote = input.required<QuoteResponse>();
-  /** False for anonymous visitors: they get a "Log in to like" link and no button. */
+  /** False for anonymous visitors: they get a "Login to Like" link to /login and no like button. */
   readonly canLike = input.required<boolean>();
   /** A like/unlike for this quote is running: the button is disabled. */
   readonly pending = input(false);
@@ -31,6 +31,10 @@ export class QuoteCard {
   readonly toggleLike = output<number>();
   /** Emits the quote id when the user asks to see this quote in the detail panel. */
   readonly viewDetails = output<number>();
+
+  /** Heart outline for the like button (inline SVG, no icon package); filled by CSS when liked. */
+  protected readonly heartPath =
+    'M12 20.5s-7.5-4.6-9.3-9.3C1.4 7.8 3.6 4.5 7 4.5c2 0 3.6 1.1 5 3 1.4-1.9 3-3 5-3 3.4 0 5.6 3.3 4.3 6.7-1.8 4.7-9.3 9.3-9.3 9.3z';
 
   protected readonly likeCountLabel = computed(() => {
     const count = this.quote().likeCount;
@@ -52,7 +56,7 @@ export class QuoteCard {
   protected readonly buttonAccessibleName = computed(() => `${this.buttonLabel()} quote by ${this.quote().author}`);
   protected readonly detailsLabel = computed(() => (this.selected() ? 'Showing details' : 'View details'));
   protected readonly detailsAccessibleName = computed(() => `${this.detailsLabel()} of the quote by ${this.quote().author}`);
-  protected readonly loginAccessibleName = computed(() => `Log in to like the quote by ${this.quote().author}`);
+  protected readonly loginAccessibleName = computed(() => `Login to Like the quote by ${this.quote().author}`);
 
   protected onToggle(): void {
     if (!this.pending()) {

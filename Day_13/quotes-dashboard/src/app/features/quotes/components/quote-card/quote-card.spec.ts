@@ -58,11 +58,12 @@ describe('QuoteCard', () => {
     expect(el.querySelector('.quote-card__likes')?.textContent?.trim()).toBe('1 like');
   });
 
-  it('anonymous: "Log in to like" link to /login and NO like button', async () => {
+  it('anonymous: "Login to Like" heart button linking to /login and NO like button', async () => {
     await render({ canLike: false });
 
     const link = el.querySelector<HTMLAnchorElement>('a.quote-card__login');
-    expect(link?.textContent?.trim()).toBe('Log in to like');
+    expect(link?.textContent?.trim()).toBe('Login to Like');
+    expect(link?.querySelector('svg')?.getAttribute('aria-hidden')).toBe('true');
     expect(link?.getAttribute('href')).toBe('/login');
     expect(likeButton()).toBeNull();
     expect(emitted).toEqual([]);
@@ -83,14 +84,17 @@ describe('QuoteCard', () => {
     expect(likeButton()?.getAttribute('aria-label')).toBe(`Like quote by ${INPUT_QUOTE.author}`);
     expect(el.querySelector('.quote-card__heart')?.getAttribute('aria-hidden')).toBe('true');
     expect(el.querySelector('.quote-card--liked')).toBeNull();
+    expect(likeButton()?.classList.contains('quote-card__like--liked')).toBe(false);
+    expect(likeButton()?.querySelector('svg')?.getAttribute('aria-hidden')).toBe('true');
 
     await render({ canLike: true, quote: { ...INPUT_QUOTE, isLikedByCurrentUser: true } });
     expect(likeButton()?.getAttribute('aria-label')).toBe(`Unlike quote by ${INPUT_QUOTE.author}`);
     expect(el.querySelector('.quote-card--liked')).not.toBeNull();
+    expect(likeButton()?.classList.contains('quote-card__like--liked')).toBe(true);
 
     await render({ canLike: false });
     expect(el.querySelector('a.quote-card__login')?.getAttribute('aria-label')).toBe(
-      `Log in to like the quote by ${INPUT_QUOTE.author}`,
+      `Login to Like the quote by ${INPUT_QUOTE.author}`,
     );
   });
 

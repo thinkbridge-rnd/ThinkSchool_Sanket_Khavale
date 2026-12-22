@@ -1,0 +1,212 @@
+:host {
+  display: contents;
+}
+
+// Shared stroke style for the inline icons (no icon package).
+svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+// "Create Quote" / "Login to Create Quote": the shared primary button, with a pen and a lift on hover.
+.create-quote-trigger {
+  padding: var(--space-2) var(--space-5);
+  border-radius: 999px;
+  box-shadow: 0 2px 6px rgb(61 58 140 / 25%);
+  transition:
+    background-color 150ms ease,
+    box-shadow 150ms ease,
+    transform 150ms ease;
+
+  &:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 6px 14px rgb(61 58 140 / 30%);
+  }
+
+  &:active {
+    transform: translateY(0);
+    box-shadow: 0 2px 6px rgb(61 58 140 / 25%);
+  }
+}
+
+.create-quote-trigger__icon {
+  width: 1.1rem;
+  height: 1.1rem;
+  flex: none;
+}
+
+// Native modal dialog, centred by the browser. No padding on the dialog itself,
+// so a click whose target is the dialog element is a click on the backdrop.
+.create-quote-dialog {
+  width: min(38rem, calc(100vw - 2 * var(--space-4)));
+  max-height: calc(100vh - 2 * var(--space-4));
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-lg);
+  background: transparent;
+  color: inherit;
+  overflow: auto;
+
+  &::backdrop {
+    background: rgb(31 29 26 / 55%);
+  }
+
+  &[open] {
+    animation: create-quote-dialog-in 160ms ease-out;
+  }
+}
+
+.create-quote-dialog__panel {
+  padding: var(--space-5) var(--space-6) var(--space-6);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-card-hover);
+}
+
+.create-quote-dialog__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-bottom: var(--space-5);
+  padding-bottom: var(--space-3);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.create-quote-dialog__heading {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--font-size-xl);
+  color: var(--color-text);
+
+  svg {
+    width: 1.3rem;
+    height: 1.3rem;
+    color: var(--color-primary);
+  }
+}
+
+// Icon-only close button; its accessible name comes from aria-label.
+.create-quote-dialog__close {
+  display: inline-grid;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  padding: 0;
+  border: 1px solid var(--color-border);
+  border-radius: 50%;
+  background: var(--color-surface);
+  color: var(--color-text-muted);
+  cursor: pointer;
+  transition:
+    border-color 150ms ease,
+    color 150ms ease,
+    background-color 150ms ease;
+
+  svg {
+    width: 1.1rem;
+    height: 1.1rem;
+  }
+
+  &:hover:not(:disabled) {
+    border-color: var(--color-primary);
+    color: var(--color-primary);
+    background: var(--color-primary-soft);
+  }
+
+  &:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+}
+
+// Bottom-right toast.
+.toast-region {
+  position: fixed;
+  right: var(--space-5);
+  bottom: var(--space-5);
+  z-index: 1000;
+  max-width: calc(100vw - 2 * var(--space-5));
+}
+
+.toast {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-3) var(--space-3) var(--space-4);
+  background: var(--color-success-bg);
+  color: var(--color-success-text);
+  border: 1px solid currentColor;
+  border-left-width: 4px;
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-card-hover);
+  animation: toast-in 200ms ease-out;
+}
+
+.toast__icon {
+  width: 1.4rem;
+  height: 1.4rem;
+  flex: none;
+}
+
+.toast__message {
+  margin: 0;
+  font-weight: 600;
+}
+
+.toast__dismiss {
+  display: inline-grid;
+  place-items: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+
+  svg {
+    width: 1rem;
+    height: 1rem;
+  }
+
+  &:hover {
+    background: rgb(29 91 51 / 12%);
+  }
+}
+
+@keyframes create-quote-dialog-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.98);
+  }
+}
+
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .create-quote-trigger,
+  .create-quote-trigger:hover,
+  .create-quote-trigger:active {
+    transform: none;
+    transition: none;
+  }
+
+  .create-quote-dialog[open],
+  .toast {
+    animation: none;
+  }
+}

@@ -1,0 +1,96 @@
+:host {
+  display: block;
+}
+
+// The overlay is positioned against this box, so it covers the whole form.
+.create-quote {
+  position: relative;
+}
+
+.create-quote__form {
+  transition: opacity 150ms ease;
+
+  // Dimmed while the POST runs; the overlay sits on top.
+  .create-quote--busy & {
+    opacity: 0.35;
+  }
+}
+
+.create-quote__counter {
+  margin-left: var(--space-2);
+  font-variant-numeric: tabular-nums;
+}
+
+// Over the limit: colour plus weight, and the field error says it in words.
+.create-quote__counter--over {
+  color: var(--color-error-text);
+  font-weight: 700;
+}
+
+.create-quote__error-prefix {
+  font-weight: 700;
+}
+
+.create-quote__general-error .alert {
+  margin: 0 0 var(--space-4);
+}
+
+.create-quote__actions {
+  display: flex;
+  justify-content: flex-end;
+}
+
+// Overlay ABOVE the dimmed form: circular spinner, then the two texts.
+.create-quote__overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: var(--space-2);
+  padding: var(--space-4);
+  text-align: center;
+  background: rgb(255 255 255 / 55%);
+  border-radius: var(--radius-md);
+}
+
+.create-quote__spinner {
+  width: 2.75rem;
+  height: 2.75rem;
+  margin-bottom: var(--space-1);
+  border: 4px solid var(--color-primary-soft);
+  border-top-color: var(--color-primary);
+  border-radius: 50%;
+  animation: create-quote-spin 0.8s linear infinite;
+}
+
+.create-quote__overlay-title {
+  margin: 0;
+  font-weight: 700;
+  color: var(--color-primary);
+}
+
+.create-quote__overlay-message {
+  margin: 0;
+  font-size: var(--font-size-sm);
+  color: var(--color-text);
+}
+
+@keyframes create-quote-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+// No spinning for users who prefer reduced motion: a static ring, the text still says what is happening.
+@media (prefers-reduced-motion: reduce) {
+  .create-quote__spinner {
+    animation: none;
+    border-color: var(--color-primary);
+  }
+
+  .create-quote__form {
+    transition: none;
+  }
+}
