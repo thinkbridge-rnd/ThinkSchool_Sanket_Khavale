@@ -1,9 +1,22 @@
-<article class="quote-card" [class.quote-card--liked]="quote().isLikedByCurrentUser">
+<article
+  class="quote-card"
+  [class.quote-card--liked]="quote().isLikedByCurrentUser"
+  [class.quote-card--selected]="selected()"
+  [attr.aria-current]="selected() ? 'true' : null"
+>
   <span class="quote-card__mark" aria-hidden="true">&ldquo;</span>
   <blockquote class="quote-card__text">
     <p>{{ quote().text }}</p>
   </blockquote>
   <p class="quote-card__author">{{ quote().author }}</p>
+  <button
+    type="button"
+    class="quote-card__details"
+    [attr.aria-label]="detailsAccessibleName()"
+    (click)="viewDetails.emit(quote().id)"
+  >
+    {{ detailsLabel() }}
+  </button>
 
   <div class="quote-card__footer">
     <span class="quote-card__count">

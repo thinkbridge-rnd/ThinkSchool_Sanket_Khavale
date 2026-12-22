@@ -30,11 +30,14 @@ export class QuoteList {
   readonly canLike = input.required<boolean>();
   readonly likePendingIds = input.required<ReadonlySet<number>>();
   readonly likeFeedback = input.required<ReadonlyMap<number, LikeFeedback>>();
+  /** Id of the quote open in the detail panel (it may not be on this page). */
+  readonly selectedId = input<number | null>(null);
 
   readonly retry = output<void>();
   readonly clearSearch = output<void>();
   readonly firstPage = output<void>();
   readonly toggleLike = output<number>();
+  readonly viewDetails = output<number>();
 
   protected readonly skeletons = Array.from({ length: SKELETON_COUNT }, (_, index) => index);
 

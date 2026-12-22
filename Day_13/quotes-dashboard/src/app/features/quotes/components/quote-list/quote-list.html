@@ -37,7 +37,9 @@
               [canLike]="canLike()"
               [pending]="likePendingIds().has(quote.id)"
               [feedback]="likeFeedback().get(quote.id) ?? null"
+              [selected]="quote.id === selectedId()"
               (toggleLike)="toggleLike.emit($event)"
+              (viewDetails)="viewDetails.emit($event)"
             />
           </li>
         }

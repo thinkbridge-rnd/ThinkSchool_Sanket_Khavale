@@ -2,7 +2,7 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 
-import { QuotePageQuery, QuotePageResponse } from '../../../core/models/quote.models';
+import { QuotePageQuery, QuotePageResponse, QuoteResponse } from '../../../core/models/quote.models';
 
 /**
  * Thin HTTP wrapper around the real QuotesApi quote endpoints.
@@ -25,5 +25,14 @@ export class QuotesApiService {
       .set('size', query.size);
 
     return this.http.get<QuotePageResponse>(this.baseUrl, { params });
+  }
+
+  /**
+   * GET /api/quotes/{id} -> 200 QuoteResponse, or 404 when no quote has that id.
+   * Anonymous access is allowed; with a bearer token the backend also fills
+   * `isLikedByCurrentUser` for the signed-in user.
+   */
+  getQuoteById(id: number): Observable<QuoteResponse> {
+    return this.http.get<QuoteResponse>(`${this.baseUrl}/${id}`);
   }
 }

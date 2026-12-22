@@ -270,3 +270,88 @@ The main learning areas are:
 - Automated testing and browser verification.
 
 The application was built and tested against the existing ThinkBridge QuotesApi backend.
+
+---
+
+## 12. Assignment 2 - Real Component from a Spec
+
+This assignment focused on building a real quote detail component using an AI coding agent and verifying its implementation against the existing ThinkBridge QuotesApi backend.
+
+### Quote Detail Component
+
+- Added a quote detail modal using a native HTML dialog.
+- Retrieved individual quote details using `GET /api/quotes/{id}`.
+- Displayed quote ID, author, text, like count, and current user's like status.
+- Used Angular Signals to manage loading, error, not-found, and ready states.
+- Added a Retry action when the API request fails.
+- Supported closing the modal using the close action, Escape, and backdrop interaction.
+
+### Quote Detail State Management
+
+- Added `QuoteDetailStore` to manage the selected quote and its API request.
+- Used Angular Signals and an effect to load quote details.
+- Cancelled previous HTTP requests when a different quote was selected.
+- Prevented outdated responses from replacing the currently selected quote.
+- Reloaded quote details when required after like operations.
+
+### Agent Review and Correction
+
+The coding agent initially implemented quote details as an inline panel instead of a modal popup. The requirement was clarified, and the implementation was corrected to use a native HTML dialog.
+
+### Bug Found and Fixed
+
+During code review, a null-response handling bug was identified in `QuoteDetailStore`.
+
+When the API returned HTTP 200 with a null response body, the store treated it as a successful response. The quote remained null, and the computed status continued returning `loading`. As a result, the detail modal remained stuck in the loading state.
+
+The success handler was updated to check for a null response. It now sets an error message and stops loading instead of treating the response as valid quote data.
+
+A regression test was added to `quote-detail.store.spec.ts` to verify this scenario. The test initially failed because the status remained `loading`. After the fix, the test passed.
+
+### Assignment 2 Verification
+
+The following scenarios were verified:
+
+- Loading state using Slow 3G throttling.
+- API error state and Retry action while offline.
+- Empty selection and modal closing.
+- Race condition where the first request was cancelled and the second request returned the selected quote.
+- Null API response handling through a regression test.
+- Quote detail component and store unit tests.
+
+### Final Automated Test Results
+
+| Result | Count |
+|---|---:|
+| Test files passed | 19 |
+| Tests passed | 103 |
+| Tests skipped | 27 |
+| Tests failed | 0 |
+| Total tests | 130 |
+
+### Build Verification
+
+The Angular production build completed successfully.
+
+An initial bundle-size warning remains because the initial bundle size of 603.26 kB exceeds the configured 500 kB budget by 103.26 kB.
+
+### Assignment 2 Learning Outcomes
+
+- Working with an AI coding agent using a component specification.
+- Reviewing generated code and correcting an incorrect implementation assumption.
+- Managing component state with Angular Signals.
+- Handling HTTP loading, error, and not-found states.
+- Preventing race conditions through HTTP request cancellation.
+- Identifying and fixing an API null-response bug.
+- Writing regression tests to verify bug fixes.
+
+### Week-1 API Contract Dependency
+
+The quote detail component depends on the existing API contract:
+
+- Endpoint: `GET /api/quotes/{id}`
+- Response fields: `id`, `author`, `text`, `likeCount`, and `isLikedByCurrentUser`.
+
+If the API endpoint changes, the request in `QuotesApiService` must be updated. If the response field names or data types change, the `QuoteResponse` model, store, component bindings, and related tests may also need updates.
+
+If the backend no longer returns the expected fields, the UI may display missing or incorrect quote details. The current TypeScript response type does not validate the actual JSON response at runtime.
