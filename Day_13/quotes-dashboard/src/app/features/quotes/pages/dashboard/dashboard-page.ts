@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, ElementRef, computed, inject, viewC
 import { RouterLink } from '@angular/router';
 
 import { AuthService } from '../../../../core/auth/auth.service';
+import { CreateQuoteDialog } from '../../components/create-quote-dialog/create-quote-dialog';
 import { QuoteDetail } from '../../components/quote-detail/quote-detail';
 import { QuoteList } from '../../components/quote-list/quote-list';
 import { QuotePagination } from '../../components/quote-pagination/quote-pagination';
@@ -18,7 +19,7 @@ import { QuotesStore } from '../../state/quotes.store';
  */
 @Component({
   selector: 'app-dashboard-page',
-  imports: [RouterLink, SummaryCards, QuoteToolbar, QuoteList, QuotePagination, QuoteDetail],
+  imports: [RouterLink, SummaryCards, QuoteToolbar, CreateQuoteDialog, QuoteList, QuotePagination, QuoteDetail],
   templateUrl: './dashboard-page.html',
   styleUrl: './dashboard-page.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

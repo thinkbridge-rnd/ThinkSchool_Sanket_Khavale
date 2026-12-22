@@ -56,6 +56,17 @@ export interface QuotePageQuery {
 }
 
 /**
+ * POST /api/quotes request body. Mirrors C# `CreateQuoteRequest` in
+ * Day_3/QuotesApi/Contracts/QuoteContracts.cs. Exactly these two properties:
+ * the owner comes from the token's `sub` claim, never from the body.
+ * The response is 201 with a `QuoteResponse`.
+ */
+export interface CreateQuoteRequest {
+  author: string;
+  text: string;
+}
+
+/**
  * RFC 9110 problem details returned by `Results.ValidationProblem(...)`,
  * e.g. GET /api/quotes?size=0 -> 400 application/problem+json.
  */

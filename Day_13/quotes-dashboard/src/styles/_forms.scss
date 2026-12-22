@@ -9,7 +9,8 @@
     font-size: 0.9rem;
   }
 
-  input {
+  input,
+  textarea {
     width: 100%;
     padding: var(--space-2) var(--space-3);
     border: 1px solid var(--color-border);
@@ -21,6 +22,11 @@
     &[aria-invalid='true'] {
       border-color: var(--color-error-text);
     }
+  }
+
+  textarea {
+    resize: vertical;
+    min-height: 6rem;
   }
 }
 

@@ -30,7 +30,11 @@
   />
 
   <section class="results" aria-labelledby="results-heading">
-    <h2 id="results-heading" class="results__heading" tabindex="-1" #resultsHeading>Quotes</h2>
+    <div class="results__header">
+      <h2 id="results-heading" class="results__heading" tabindex="-1" #resultsHeading>Quotes</h2>
+      <!-- Create Quote button + popup (signed in), or "Login to Create Quote". A successful POST reloads the list. -->
+      <app-create-quote-dialog [canCreate]="isAuthenticated()" (created)="store.reload()" />
+    </div>
 
     <app-quote-list
       [status]="store.status()"

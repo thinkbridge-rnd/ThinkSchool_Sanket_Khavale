@@ -2,7 +2,12 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 
-import { QuotePageQuery, QuotePageResponse, QuoteResponse } from '../../../core/models/quote.models';
+import {
+  CreateQuoteRequest,
+  QuotePageQuery,
+  QuotePageResponse,
+  QuoteResponse,
+} from '../../../core/models/quote.models';
 
 /**
  * Thin HTTP wrapper around the real QuotesApi quote endpoints.
@@ -34,5 +39,16 @@ export class QuotesApiService {
    */
   getQuoteById(id: number): Observable<QuoteResponse> {
     return this.http.get<QuoteResponse>(`${this.baseUrl}/${id}`);
+  }
+
+  /**
+   * POST /api/quotes -> 201 QuoteResponse; 400 ValidationProblem; 401 without a
+   * token; 403 when the token lacks the `quotes.write` scope or an integer `sub`.
+   * The bearer token is attached by authInterceptor, like every other /api call.
+   * The body is built here so no extra property can ever be sent.
+   */
+  createQuote(request: CreateQuoteRequest): Observable<QuoteResponse> {
+    const body: CreateQuoteRequest = { author: request.author, text: request.text };
+    return this.http.post<QuoteResponse>(this.baseUrl, body);
   }
 }

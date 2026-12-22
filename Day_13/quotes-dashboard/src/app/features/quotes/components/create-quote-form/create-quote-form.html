@@ -1,0 +1,86 @@
+<div class="create-quote" [class.create-quote--busy]="submitting()">
+  <form
+    class="create-quote__form"
+    [formGroup]="form"
+    (ngSubmit)="submit()"
+    [attr.aria-busy]="submitting()"
+    novalidate
+  >
+    <div class="field">
+      <label for="create-quote-author">Author</label>
+      <input
+        #authorInput
+        id="create-quote-author"
+        type="text"
+        formControlName="author"
+        autocomplete="off"
+        aria-required="true"
+        [readOnly]="submitting()"
+        [attr.aria-invalid]="fieldError('author') ? 'true' : 'false'"
+        [attr.aria-describedby]="describedBy('author')"
+      />
+      <p id="create-quote-author-hint" class="field__hint">
+        Required. Up to {{ authorMaxLength }} characters.
+        <span class="create-quote__counter" [class.create-quote__counter--over]="authorValue().length > authorMaxLength">
+          {{ authorValue().length }} / {{ authorMaxLength }}
+        </span>
+      </p>
+      @if (fieldError('author'); as message) {
+        <p id="create-quote-author-error" class="field__error">
+          <span class="create-quote__error-prefix">Error:</span> {{ message }}
+        </p>
+      }
+    </div>
+
+    <div class="field">
+      <label for="create-quote-text">Quote text</label>
+      <textarea
+        #textInput
+        id="create-quote-text"
+        formControlName="text"
+        rows="4"
+        aria-required="true"
+        [readOnly]="submitting()"
+        [attr.aria-invalid]="fieldError('text') ? 'true' : 'false'"
+        [attr.aria-describedby]="describedBy('text')"
+      ></textarea>
+      <p id="create-quote-text-hint" class="field__hint">
+        Required. Up to {{ textMaxLength }} characters. Line breaks are allowed.
+        <span class="create-quote__counter" [class.create-quote__counter--over]="textValue().length > textMaxLength">
+          {{ textValue().length }} / {{ textMaxLength }}
+        </span>
+      </p>
+      @if (fieldError('text'); as message) {
+        <p id="create-quote-text-error" class="field__error">
+          <span class="create-quote__error-prefix">Error:</span> {{ message }}
+        </p>
+      }
+    </div>
+
+    <div class="create-quote__general-error" role="alert">
+      @if (generalError(); as message) {
+        <p class="alert alert--error">{{ message }}</p>
+      }
+    </div>
+
+    <div class="create-quote__actions">
+      <button type="submit" class="btn btn--primary create-quote__submit" [disabled]="submitting()">
+        Create quote
+      </button>
+    </div>
+  </form>
+
+  <!--
+    Polite live region, always in the DOM so screen readers announce what is added.
+    Its content is the overlay drawn ABOVE the dimmed form while the POST runs.
+  -->
+  <div class="create-quote__status" role="status">
+    @if (submitting()) {
+      <div class="create-quote__overlay">
+        <span class="create-quote__spinner" aria-hidden="true"></span>
+        <p class="create-quote__overlay-title">Submitting...</p>
+        <p class="create-quote__overlay-message">Please wait while your quote is being saved.</p>
+      </div>
+    }
+  </div>
+</div>

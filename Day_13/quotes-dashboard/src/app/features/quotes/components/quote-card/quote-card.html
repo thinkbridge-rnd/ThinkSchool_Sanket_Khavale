@@ -27,17 +27,24 @@
     @if (canLike()) {
       <button
         type="button"
-        class="btn quote-card__like"
-        [class.btn--primary]="!quote().isLikedByCurrentUser"
-        [class.btn--secondary]="quote().isLikedByCurrentUser"
+        class="quote-card__like"
+        [class.quote-card__like--liked]="quote().isLikedByCurrentUser"
         [attr.aria-label]="buttonAccessibleName()"
         [disabled]="pending()"
         (click)="onToggle()"
       >
-        {{ buttonLabel() }}
+        <svg class="quote-card__like-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+          <path [attr.d]="heartPath" />
+        </svg>
+        <span class="quote-card__like-label">{{ buttonLabel() }}</span>
       </button>
     } @else {
-      <a class="quote-card__login" routerLink="/login" [attr.aria-label]="loginAccessibleName()">Log in to like</a>
+      <a class="quote-card__like quote-card__login" routerLink="/login" [attr.aria-label]="loginAccessibleName()">
+        <svg class="quote-card__like-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+          <path [attr.d]="heartPath" />
+        </svg>
+        <span class="quote-card__like-label">Login to Like</span>
+      </a>
     }
   </div>
 

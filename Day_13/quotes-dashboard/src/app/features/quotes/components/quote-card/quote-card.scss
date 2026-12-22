@@ -116,14 +116,102 @@
   font-variant-numeric: tabular-nums;
 }
 
+// Heart pill: the like toggle (signed in) and "Login to Like" (signed out).
+// Accent colour is the existing heart colour; liked state = filled heart + tinted pill + text label.
 .quote-card__like {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
   min-width: 6.5rem;
-  padding: var(--space-1) var(--space-4);
+  justify-content: center;
+  padding: var(--space-1) var(--space-4) var(--space-1) var(--space-3);
+  border: 1px solid var(--color-border-strong);
+  border-radius: 999px;
+  background: var(--color-surface);
+  color: var(--color-accent);
+  font: inherit;
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+  transition:
+    background-color 150ms ease,
+    border-color 150ms ease,
+    color 150ms ease,
+    transform 120ms ease;
+
+  &:hover:not(:disabled) {
+    border-color: var(--color-accent);
+    background: color-mix(in srgb, var(--color-accent) 8%, var(--color-surface));
+  }
+
+  &:active:not(:disabled) {
+    transform: scale(0.95);
+  }
+
+  &:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+  }
+}
+
+.quote-card__like-icon {
+  width: 1.15rem;
+  height: 1.15rem;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linejoin: round;
+  transition: transform 150ms ease;
+
+  .quote-card__like:hover:not(:disabled) & {
+    transform: scale(1.12);
+  }
+}
+
+.quote-card__like--liked {
+  border-color: var(--color-accent);
+  background: color-mix(in srgb, var(--color-accent) 12%, var(--color-surface));
+
+  .quote-card__like-icon {
+    fill: currentColor;
+    animation: quote-card-heart-pop 300ms ease-out;
+  }
 }
 
 .quote-card__login {
-  font-size: var(--font-size-sm);
-  font-weight: 600;
+  color: var(--color-accent);
+}
+
+@keyframes quote-card-heart-pop {
+  0% {
+    transform: scale(0.7);
+  }
+
+  60% {
+    transform: scale(1.25);
+  }
+
+  100% {
+    transform: scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .quote-card__like,
+  .quote-card__like-icon {
+    transition: none;
+  }
+
+  .quote-card__like:active:not(:disabled),
+  .quote-card__like:hover:not(:disabled) .quote-card__like-icon {
+    transform: none;
+  }
+
+  .quote-card__like--liked .quote-card__like-icon {
+    animation: none;
+  }
 }
 
 .quote-card__feedback {
