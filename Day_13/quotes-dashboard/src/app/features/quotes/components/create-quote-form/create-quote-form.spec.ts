@@ -130,6 +130,16 @@ describe('CreateQuoteForm', () => {
     expect(errorOf('text')).toBe('Error: Quote text cannot contain only spaces.');
   });
 
+  it('fewer than 3 English letters: message on each field and no request', async () => {
+    await type(author(), 'AB');
+    await type(text(), '??2');
+    await submit();
+    await fixture.whenStable();
+    expect(errorOf('author')).toBe('Error: Author must contain at least 3 English letters (A–Z).');
+    expect(errorOf('text')).toBe('Error: Quote text must contain at least 3 English letters (A–Z).');
+    http.expectNone('/api/quotes');
+  });
+
   it('aria-describedby only points at elements that are rendered', async () => {
     const idsResolve = (control: HTMLElement) =>
       control
@@ -275,5 +285,115 @@ describe('CreateQuoteForm', () => {
     await submit();
     expect(generalAlert().textContent?.trim()).toBe('');
     http.expectOne('/api/quotes').flush(createdQuote, { status: 201, statusText: 'Created' });
+  });
+
+  describe('field state', () => {
+    /** `form` is protected; only its state flags are read here. */
+    const state = (name: 'author' | 'text') => {
+      const field = fixture.componentInstance['form'][name]();
+      return { touched: field.touched(), dirty: field.dirty() };
+    };
+    const untouched = { touched: false, dirty: false };
+
+    it('typing makes only that field dirty, leaving it makes it touched', async () => {
+      expect(state('author')).toEqual(untouched);
+      await type(author(), 'Robert Frost', false);
+      expect(state('author')).toEqual({ touched: false, dirty: true });
+      author().dispatchEvent(new Event('blur'));
+      expect(state('author')).toEqual({ touched: true, dirty: true });
+      expect(state('text')).toEqual(untouched);
+    });
+
+    it('an error stays hidden while typing, until the field is left', async () => {
+      await type(author(), '123', false);
+      expect(errorOf('author')).toBeNull();
+      author().dispatchEvent(new Event('blur'));
+      await fixture.whenStable();
+      expect(errorOf('author')).toContain('only English letters');
+    });
+
+    it('a valid submit does not touch the fields; success resets every flag', async () => {
+      await type(author(), 'Robert Frost', false);
+      await type(text(), 'Two roads diverged.', false);
+      await submit();
+      expect(state('author')).toEqual({ touched: false, dirty: true });
+      expect(state('text')).toEqual({ touched: false, dirty: true });
+
+      http.expectOne('/api/quotes').flush(createdQuote, { status: 201, statusText: 'Created' });
+      await fixture.whenStable();
+      expect(state('author')).toEqual(untouched);
+      expect(state('text')).toEqual(untouched);
+    });
+
+    it('an invalid submit touches both fields but makes neither dirty', async () => {
+      await submit();
+      expect(state('author')).toEqual({ touched: true, dirty: false });
+      expect(state('text')).toEqual({ touched: true, dirty: false });
+    });
+
+    it('a server error touches only its own field', async () => {
+      await type(author(), 'Robert Frost', false);
+      await type(text(), 'Two roads diverged.', false);
+      await submit();
+      http.expectOne('/api/quotes').flush({ errors: { Text: ['No.'] } }, { status: 400, statusText: 'Bad Request' });
+      expect(state('author').touched).toBe(false);
+      expect(state('text').touched).toBe(true);
+    });
+  });
+
+  it('server field error: blocks resubmitting, survives edits to the other field, clears on its own edit', async () => {
+    await fillValid();
+    await submit();
+    http.expectOne('/api/quotes').flush(
+      { errors: { Text: ['Text is not allowed.'], Other: ['Something else.'] } },
+      { status: 400, statusText: 'Bad Request' },
+    );
+    await fixture.whenStable();
+    // Field and general errors stay in their own places.
+    expect(errorOf('text')).toBe('Error: Text is not allowed.');
+    expect(generalAlert().textContent?.trim()).toBe('Something else.');
+
+    await submit();
+    http.expectNone('/api/quotes');
+
+    await type(author(), 'Emily Dickinson');
+    expect(errorOf('text')).toBe('Error: Text is not allowed.');
+
+    await type(text(), 'Hope is the thing with feathers.');
+    expect(errorOf('text')).toBeNull();
+    await submit();
+    const retry = http.expectOne('/api/quotes');
+    expect(retry.request.body).toEqual({ author: 'Emily Dickinson', text: 'Hope is the thing with feathers.' });
+    retry.flush(createdQuote, { status: 201, statusText: 'Created' });
+  });
+
+  it('invalid submit: the message is already rendered and linked when the field gets focus', async () => {
+    let atFocus: { message: string | null; describedBy: string | null } | undefined;
+    author().addEventListener('focus', () => {
+      atFocus = { message: errorOf('author'), describedBy: author().getAttribute('aria-describedby') };
+    });
+    await submit();
+    await fixture.whenStable();
+    expect(atFocus).toEqual({
+      message: 'Error: Author is required.',
+      describedBy: 'create-quote-author-hint create-quote-author-error',
+    });
+  });
+
+  it('adds no native required/maxlength attributes, so over-limit typing is still possible', () => {
+    for (const control of [author(), text()]) {
+      expect(control.hasAttribute('required')).toBe(false);
+      expect(control.hasAttribute('maxlength')).toBe(false);
+    }
+  });
+
+  it('the controls are read-only only while the POST runs', async () => {
+    await fillValid();
+    expect(author().readOnly || text().readOnly).toBe(false);
+    await submit();
+    expect(author().readOnly && text().readOnly).toBe(true);
+    http.expectOne('/api/quotes').flush('Internal error', { status: 500, statusText: 'Server Error' });
+    await fixture.whenStable();
+    expect(author().readOnly || text().readOnly).toBe(false);
   });
 });

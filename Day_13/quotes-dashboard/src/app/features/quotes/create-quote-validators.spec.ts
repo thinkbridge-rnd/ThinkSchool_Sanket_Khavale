@@ -2,21 +2,29 @@
  * Create-quote validators against the backend rules in Day_3/QuotesApi
  * (CreateQuoteRequest [StringLength] on the raw value, then Quote.Create).
  */
-import { FormControl } from '@angular/forms';
+import { signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { form } from '@angular/forms/signals';
 
 import {
   AUTHOR_MAX_LENGTH,
+  CreateQuoteRule,
   TEXT_MAX_LENGTH,
+  applyRules,
   authorValidators,
   createQuoteErrorMessage,
   englishAuthorName,
   normalizeAuthor,
   textValidators,
+  toErrorMap,
   trimText,
 } from './create-quote-validators';
 
-const authorErrors = (value: string) => new FormControl(value, { nonNullable: true, validators: authorValidators }).errors;
-const textErrors = (value: string) => new FormControl(value, { nonNullable: true, validators: textValidators }).errors;
+/** Errors of a real Signal Forms field that has these rules. */
+const errorsOf = (value: string, rules: readonly CreateQuoteRule[]) =>
+  TestBed.runInInjectionContext(() => toErrorMap(form(signal(value), (path) => applyRules(path, rules))().errors()));
+const authorErrors = (value: string) => errorsOf(value, authorValidators);
+const textErrors = (value: string) => errorsOf(value, textValidators);
 
 describe('create-quote validators', () => {
   it('normalises like the backend: Author collapses whitespace, Text is trimmed', () => {
@@ -25,12 +33,12 @@ describe('create-quote validators', () => {
     expect(trimText('\n  Two roads\n diverged \t')).toBe('Two roads\n diverged');
   });
 
-  it('accepts ordinary values; Text accepts any Unicode letters and digits', () => {
+  it('accepts ordinary values; Text accepts any Unicode letters and digits next to 3 English letters', () => {
     expect(authorErrors('Robert Frost')).toBeNull();
     // Author is now English-only (see the englishAuthorName tests below), so
     // 'Rūmī' and '2Pac' moved to the invalid Author examples there.
     expect(textErrors('Two roads diverged in a yellow wood.')).toBeNull();
-    expect(textErrors('火')).toBeNull();
+    expect(textErrors('火 means fire, 2 of 5')).toBeNull();
   });
 
   it('required: an empty value', () => {
@@ -113,7 +121,7 @@ describe('create-quote validators', () => {
 
     it('works on the normalised value: whitespace runs, tabs and line breaks still pass', () => {
       expect(authorErrors('  Ganesh \t\n Patil  ')).toBeNull();
-      expect(englishAuthorName(new FormControl('Ganesh\r\nPatil', { nonNullable: true }))).toBeNull();
+      expect(englishAuthorName('Ganesh\r\nPatil')).toBeNull();
     });
 
     it('leaves existing errors to their own rules (one message each)', () => {
@@ -130,7 +138,7 @@ describe('create-quote validators', () => {
     });
 
     it('does not apply to Text', () => {
-      expect(textErrors('गणेश 123 @#_')).toBeNull();
+      expect(textErrors('Ganesh गणेश 123 @#_')).toBeNull();
     });
 
     it('has its own message', () => {
@@ -144,6 +152,37 @@ describe('create-quote validators', () => {
           englishName: true,
         }),
       ).toBe('Author must be 200 characters or fewer (currently 201).');
+    });
+  });
+
+  describe('at least 3 English letters (minLetters)', () => {
+    it('Text: counts only A-Z / a-z', () => {
+      for (const value of ['??2', '123456', 'AB', 'A1 B2 !', '火', 'गणेश', 'éàü']) {
+        expect(textErrors(value), value).toEqual({ minLetters: true });
+      }
+      for (const value of ['ABC', 'abc', 'A1B2C', 'a b c', 'Life is beautiful']) {
+        expect(textErrors(value), value).toBeNull();
+      }
+    });
+
+    it('Author: counts letters, not spaces or punctuation', () => {
+      for (const value of ['AB', 'A B', 'A. B.', "O'B"]) {
+        expect(authorErrors(value), value).toEqual({ minLetters: true });
+      }
+      // Digits are already rejected by the English-name rule, which keeps its own message.
+      expect(authorErrors('A12')).toEqual({ englishName: true });
+      for (const value of ['Ram', 'Ganesh', 'Ganesh Lohakare', 'J. R. R.']) {
+        expect(authorErrors(value), value).toBeNull();
+      }
+    });
+
+    it('has its own message', () => {
+      expect(createQuoteErrorMessage('Author', { minLetters: true })).toBe(
+        'Author must contain at least 3 English letters (A–Z).',
+      );
+      expect(createQuoteErrorMessage('Quote text', { minLetters: true })).toBe(
+        'Quote text must contain at least 3 English letters (A–Z).',
+      );
     });
   });
 

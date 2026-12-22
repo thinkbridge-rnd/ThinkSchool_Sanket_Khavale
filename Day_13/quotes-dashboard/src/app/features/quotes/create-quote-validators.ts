@@ -1,4 +1,4 @@
-import { AbstractControl, ValidationErrors, ValidatorFn, Validators } from '@angular/forms';
+import { SchemaPath, ValidationError, validate } from '@angular/forms/signals';
 
 /**
  * Client-side copy of the POST /api/quotes rules (backend: Day_3/QuotesApi, not modified).
@@ -16,6 +16,8 @@ import { AbstractControl, ValidationErrors, ValidatorFn, Validators } from '@ang
  */
 export const AUTHOR_MAX_LENGTH = 200;
 export const TEXT_MAX_LENGTH = 1000;
+/** Frontend-only rule (the backend has no such minimum): English letters A-Z / a-z needed in each field. */
+export const MIN_ENGLISH_LETTERS = 3;
 
 /**
  * .NET `char.IsWhiteSpace`: Unicode Zs/Zl/Zp plus U+0009-U+000D and U+0085.
@@ -42,25 +44,46 @@ export function trimText(value: string): string {
   return value.replace(EDGE_WHITESPACE, '');
 }
 
+/** A failed rule. `kind` is the key createQuoteErrorMessage looks up. */
+export interface CreateQuoteRuleError extends ValidationError {
+  readonly requiredLength?: number;
+  readonly actualLength?: number;
+}
+
+/** One rule: checks the raw value, returns its error or null. */
+export type CreateQuoteRule = (raw: string) => CreateQuoteRuleError | null;
+
+/*
+ * `required` and `maxLength` are written here instead of using the built-in
+ * Signal Forms rules: those also set the native `required` / `maxlength`
+ * attributes, and `maxlength` would stop the user typing past the limit, so the
+ * "currently 201" message and the over-limit counter could never appear.
+ */
+const required: CreateQuoteRule = (raw) => (raw.length === 0 ? { kind: 'required' } : null);
+
+function maxLength(requiredLength: number): CreateQuoteRule {
+  return (raw) =>
+    raw.length > requiredLength ? { kind: 'maxlength', requiredLength, actualLength: raw.length } : null;
+}
+
 /**
  * Runs the domain checks on the value the backend will validate.
- * Empty input is left to Validators.required, so only one message shows.
+ * Empty input is left to `required`, so only one message shows.
  */
-function domainRules(normalize: (value: string) => string, isForbiddenControl: RegExp): ValidatorFn {
-  return (control: AbstractControl<string>): ValidationErrors | null => {
-    const raw = control.value ?? '';
+function domainRules(normalize: (value: string) => string, isForbiddenControl: RegExp): CreateQuoteRule {
+  return (raw) => {
     if (raw.length === 0) {
       return null;
     }
     const value = normalize(raw);
     if (value.length === 0) {
-      return { blank: true };
+      return { kind: 'blank' };
     }
     if (!LETTER_OR_DIGIT.test(value)) {
-      return { letterOrDigit: true };
+      return { kind: 'letterOrDigit' };
     }
     if (isForbiddenControl.test(value)) {
-      return { controlChars: true };
+      return { kind: 'controlChars' };
     }
     return null;
   };
@@ -80,8 +103,7 @@ const ENGLISH_NAME = /^[A-Za-z .'-]+$/;
  * then contain a letter or digit and digits are not allowed here, a valid name
  * always contains at least one English letter.
  */
-export function englishAuthorName(control: AbstractControl<string>): ValidationErrors | null {
-  const raw = control.value ?? '';
+export function englishAuthorName(raw: string): CreateQuoteRuleError | null {
   if (raw.length === 0) {
     return null;
   }
@@ -89,37 +111,81 @@ export function englishAuthorName(control: AbstractControl<string>): ValidationE
   if (value.length === 0 || !LETTER_OR_DIGIT.test(value) || CONTROL_CHAR.test(value)) {
     return null;
   }
-  return ENGLISH_NAME.test(value) ? null : { englishName: true };
+  return ENGLISH_NAME.test(value) ? null : { kind: 'englishName' };
 }
+
+/**
+ * At least MIN_ENGLISH_LETTERS English letters. Digits, spaces, special
+ * characters and non-English letters are allowed here but do not count.
+ * Stays silent when one of `earlierRules` already reports the value, so those
+ * keep their own message.
+ */
+function minEnglishLetters(...earlierRules: readonly CreateQuoteRule[]): CreateQuoteRule {
+  return (raw) => {
+    if (earlierRules.some((rule) => rule(raw) !== null)) {
+      return null;
+    }
+    const letterCount = raw.match(/[A-Za-z]/g)?.length ?? 0;
+    return letterCount < MIN_ENGLISH_LETTERS ? { kind: 'minLetters' } : null;
+  };
+}
+
+const authorDomainRules = domainRules(normalizeAuthor, CONTROL_CHAR);
+const textDomainRules = domainRules(trimText, CONTROL_CHAR_EXCEPT_LINE_BREAKS);
 
 /**
  * Author. Tabs and line breaks are accepted, because the backend turns them
  * into a single space before its control-character check (verified in
  * Quote.NormalizeAuthor / Quote.Validate). Other control characters are rejected.
  */
-export const authorValidators: ValidatorFn[] = [
-  Validators.required,
-  Validators.maxLength(AUTHOR_MAX_LENGTH),
-  domainRules(normalizeAuthor, CONTROL_CHAR),
+export const authorValidators: readonly CreateQuoteRule[] = [
+  required,
+  maxLength(AUTHOR_MAX_LENGTH),
+  authorDomainRules,
   englishAuthorName,
+  minEnglishLetters(required, authorDomainRules, englishAuthorName),
 ];
 
 /** Text. Line breaks and tabs are allowed; any other control character is rejected. */
-export const textValidators: ValidatorFn[] = [
-  Validators.required,
-  Validators.maxLength(TEXT_MAX_LENGTH),
-  domainRules(trimText, CONTROL_CHAR_EXCEPT_LINE_BREAKS),
+export const textValidators: readonly CreateQuoteRule[] = [
+  required,
+  maxLength(TEXT_MAX_LENGTH),
+  textDomainRules,
+  minEnglishLetters(required, textDomainRules),
 ];
+
+/** Registers rules on a Signal Forms field. Every rule runs, so a value can have several errors. */
+export function applyRules(path: SchemaPath<string>, rules: readonly CreateQuoteRule[]): void {
+  for (const rule of rules) {
+    validate(path, ({ value }) => rule(value()));
+  }
+}
+
+/** Errors by key, the shape createQuoteErrorMessage reads. */
+export type CreateQuoteErrorMap = Record<string, unknown>;
+
+/** Turns a Signal Forms error list into errors by key, or null when there are none. */
+export function toErrorMap(errors: readonly ValidationError[]): CreateQuoteErrorMap | null {
+  if (errors.length === 0) {
+    return null;
+  }
+  const map: CreateQuoteErrorMap = {};
+  for (const error of errors) {
+    const { requiredLength, actualLength } = error as CreateQuoteRuleError;
+    map[error.kind] = requiredLength === undefined ? (error.message ?? true) : { requiredLength, actualLength };
+  }
+  return map;
+}
 
 /**
  * One message per field, in a fixed order. `server` is the backend's own
- * message, set on the control after a 400 and cleared by the next edit.
+ * message, set on the field after a 400 and cleared by the next edit.
  */
 export type CreateQuoteFieldLabel = 'Author' | 'Quote text';
 
 export function createQuoteErrorMessage(
   label: CreateQuoteFieldLabel,
-  errors: ValidationErrors | null,
+  errors: CreateQuoteErrorMap | null,
 ): string | null {
   if (!errors) {
     return null;
@@ -144,6 +210,9 @@ export function createQuoteErrorMessage(
   }
   if (errors['englishName']) {
     return 'Author name can contain only English letters, spaces, hyphens, apostrophes, and periods.';
+  }
+  if (errors['minLetters']) {
+    return `${label} must contain at least ${MIN_ENGLISH_LETTERS} English letters (A–Z).`;
   }
   if (typeof errors['server'] === 'string') {
     return errors['server'];

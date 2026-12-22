@@ -355,3 +355,73 @@ The quote detail component depends on the existing API contract:
 If the API endpoint changes, the request in `QuotesApiService` must be updated. If the response field names or data types change, the `QuoteResponse` model, store, component bindings, and related tests may also need updates.
 
 If the backend no longer returns the expected fields, the UI may display missing or incorrect quote details. The current TypeScript response type does not validate the actual JSON response at runtime.
+
+---
+
+## 13. Assignment 3 - Angular Signal Forms (Preview API)
+
+This assignment focused on converting the existing Create Quote form from Angular Reactive Forms to the Angular Signal Forms preview API.
+
+### Signal Forms Implementation
+
+- Replaced Reactive Forms with Angular Signal Forms.
+- Used a model signal to manage the form data.
+- Connected the form fields using the `formField` directive.
+- Used Signal Forms validation APIs for field validation and error handling.
+- Preserved the existing Create Quote UI and submission workflow.
+- Continued using the existing `QuotesApiService`.
+
+### API Integration
+
+The form submits data to the existing Week-1 API:
+
+- Method: `POST`
+- Endpoint: `/api/quotes`
+- Request fields: `author`, `text`
+
+No backend changes were made.
+
+### Validation
+
+- Author: required, maximum 200 characters, existing author validation, and at least 3 English letters.
+- Quote text: required, maximum 1000 characters, and at least 3 English letters.
+- The minimum three-English-letter rule is an additional frontend validation rule.
+- Existing API-aligned validation behavior is preserved.
+
+### Submission and Error Handling
+
+- Prevented duplicate submissions.
+- Disabled form submission while the request is in progress.
+- Preserved loading spinner and submission messages.
+- Displayed validation and server-side errors.
+- Reset the form after successful submission.
+- Preserved entered values when submission fails.
+
+### Agent Review and Correction
+
+During manual verification, a validation issue was identified: quote text containing digits and special characters without enough alphabetic letters could pass validation.
+
+The validation logic was corrected to require at least three English alphabetic letters in both the author and quote text fields. Regression tests were added for these cases.
+
+### Testing and Verification
+
+- Added Signal Forms validation tests.
+- Added component tests for valid and invalid submissions.
+- Verified form state and error handling.
+- Verified successful form reset and failed submission behavior.
+- Ran the frontend automated tests and production build.
+
+### Reactive Forms vs Signal Forms
+
+- **Reactive Forms:** Uses form groups and form controls to manage form state and validation.
+- **Signal Forms:** Uses signals and a model-based approach, making reactive form state and field values more directly connected.
+- Signal Forms provides a simpler model-driven approach in this implementation.
+- Signal Forms is still a preview API, so its API and developer experience may change.
+
+### Learning Outcomes
+
+- Working with Angular Signal Forms.
+- Converting an existing Reactive Form without changing the backend API.
+- Implementing custom validation rules.
+- Testing form state, submission, and error handling.
+- Reviewing AI-generated code and correcting a validation assumption.
