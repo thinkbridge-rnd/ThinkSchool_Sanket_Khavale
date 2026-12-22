@@ -1,0 +1,272 @@
+# Quotes Dashboard
+
+An Angular dashboard for browsing, searching, filtering, and liking quotes using the existing ThinkBridge QuotesApi backend.
+
+This project was developed as part of **ThinkBridge Day 13 – Assignment 1**, focusing on Angular Signals, standalone components, and Zoneless change detection.
+
+## 1. Technology Stack
+
+| Technology | Version / Usage |
+|---|---|
+| Angular | 21.2.28 |
+| Angular CLI | 21.2.34 |
+| TypeScript | Strict typing |
+| RxJS | API and asynchronous operations |
+| Angular Signals | Reactive application state |
+| Zoneless | Change detection |
+| MSAL Angular | Microsoft Entra integration |
+| Backend | ASP.NET Core QuotesApi |
+
+The application uses standalone Angular components and does not depend on NgModules.
+
+## 2. Implemented Features
+
+### Quotes Dashboard
+- Display quotes retrieved from the real QuotesApi backend.
+- Search quotes by author or quote text on the currently loaded page.
+- Filter quotes by all, most liked, or random.
+- Display dashboard summary information.
+- Navigate between pages using Previous and Next controls.
+- Select the page size (10, 20, 50, or 100 quotes per page).
+- Display loading placeholders while data is being fetched.
+- Show error messages with a Retry action.
+- Handle empty pages and no-search-results states.
+- Allow users to like and unlike quotes when authenticated.
+
+### Authentication
+- User registration and login through the backend API.
+- Access-token and refresh-token handling.
+- Automatic token refresh.
+- Logout and local session cleanup.
+- Microsoft Entra authentication integration prepared through MSAL configuration.
+
+### Responsive Design
+- Responsive layout for desktop, tablet, and mobile viewport sizes.
+- Tested at 320px, 390px, and 768px viewport widths.
+- No horizontal overflow observed during the recorded viewport checks.
+
+## 3. Angular Architecture
+
+The application uses:
+
+- **Standalone components:** Components are configured without NgModules.
+- **Signals:** Reactive state is managed using Angular Signals.
+- **Zoneless change detection:** The application uses Angular's Zoneless approach.
+- **Services:** API communication and authentication logic are separated from UI components.
+- **HTTP interceptors:** Authentication tokens are attached to applicable API requests.
+- **Typed models:** API responses and application data use TypeScript types.
+
+Search and filtering operate on the currently loaded page because the backend does not provide a search endpoint.
+
+## 4. Backend API Integration
+
+The Angular application connects to the existing backend:
+
+**QuotesApi**
+
+Default local backend URL:
+
+`http://localhost:5029`
+
+The Angular development proxy forwards `/api` requests to the backend.
+
+### Quotes endpoints
+
+| Method | Endpoint | Purpose |
+|---|---|---|
+| GET | `/api/quotes?page=1&size=20` | Retrieve paginated quotes |
+| GET | `/api/quotes/{id}/like-status` | Retrieve like status |
+| PUT | `/api/quotes/{id}/like` | Like a quote |
+| DELETE | `/api/quotes/{id}/like` | Unlike a quote |
+
+### Quotes response fields
+
+The paginated response contains:
+
+- `items`
+- `page`
+- `size`
+- `totalCount`
+
+Each quote contains:
+
+- `id`
+- `author`
+- `text`
+- `likeCount`
+- `isLikedByCurrentUser`
+
+The like-status endpoint returns:
+
+- `likeCount`
+- `isLikedByCurrentUser`
+
+### Authentication endpoints
+
+| Method | Endpoint | Purpose |
+|---|---|---|
+| POST | `/api/auth/register` | Register a user |
+| POST | `/api/auth/login` | Authenticate a user |
+| POST | `/api/auth/refresh` | Refresh authentication tokens |
+| POST | `/api/auth/logout` | Revoke refresh token |
+
+The registration endpoint requires the `X-Registration-Secret` header. The secret must be configured on the backend and must not be hardcoded in the Angular application.
+
+The login response contains `access_token`, `refresh_token`, and `expires_in`.
+
+## 5. Project Structure
+
+```text
+quotes-dashboard/
+├── public/
+├── src/
+│   ├── app/
+│   │   ├── core/
+│   │   │   ├── auth/
+│   │   │   ├── services/
+│   │   │   └── interceptors/
+│   │   ├── features/
+│   │   │   └── quotes/
+│   │   ├── models/
+│   │   ├── app.config.ts
+│   │   ├── app.routes.ts
+│   │   └── app.ts
+│   ├── index.html
+│   ├── main.ts
+│   └── styles.css
+├── angular.json
+├── package.json
+├── proxy.conf.json
+├── tsconfig.json
+└── README.md
+```
+
+## 6. Prerequisites
+
+Install the following:
+
+- Node.js and npm
+- Angular CLI 21
+- .NET 10 SDK
+- Access to the QuotesApi backend
+
+## 7. Run the Application
+
+### Step 1: Start the backend
+
+Open a terminal:
+
+```powershell
+cd Day_3/QuotesApi
+dotnet run --urls http://localhost:5029
+```
+
+Make sure the backend is running before starting Angular.
+
+### Step 2: Install frontend dependencies
+
+Open another terminal:
+
+```powershell
+cd Day_13/quotes-dashboard
+npm install
+```
+
+### Step 3: Start Angular
+
+```powershell
+npm start
+```
+
+Open the application:
+
+`http://localhost:4200`
+
+## 8. Microsoft Entra Configuration
+
+The project includes MSAL integration, but successful live Microsoft sign-in requires valid Azure application configuration.
+
+The following backend configuration values are required:
+
+- `Entra:TenantId`
+- `Entra:ClientId`
+- `Entra:Audience`
+
+The frontend also requires the correct Microsoft application configuration, redirect URI, and API scope.
+
+**Important:** Live Microsoft Entra authentication was not fully verified because the required Azure application values were unavailable during testing. Do not treat Microsoft sign-in as production-ready based only on the local application build.
+
+Internal QuotesApi authentication and Microsoft Entra authentication use different token flows. Their refresh tokens and access tokens must not be interchanged.
+
+## 9. Testing and Verification
+
+The application was tested using automated tests and browser checks.
+
+### Automated test results
+
+| Result | Count |
+|---|---:|
+| Passed | 107 |
+| Skipped | 1 |
+| Failed | 0 |
+| Total | 108 |
+
+The skipped test was related to a test scenario requiring a different proxy/network setup.
+
+Additional verification included:
+
+- TypeScript compilation.
+- Angular production build.
+- Quotes API integration.
+- Login and logout flows.
+- Like and unlike operations.
+- Loading, error, and empty UI states.
+- Pagination and filtering.
+- Responsive viewport checks.
+
+### Useful commands
+
+Run tests:
+
+```powershell
+npm test
+```
+
+Run production build:
+
+```powershell
+npm run build
+```
+
+Run development server:
+
+```powershell
+npm start
+```
+
+The production build completed successfully. An initial bundle-size budget warning remains because the bundle exceeds Angular's configured warning threshold.
+
+## 10. Known Limitations
+
+- Search and filtering apply only to quotes on the currently loaded page.
+- Live Microsoft Entra authentication requires valid Azure configuration and was not fully verified.
+- The production bundle reports a size-budget warning.
+- Copy-quote and featured/inspiration quote functionality are not implemented.
+- Some authentication scenarios requiring backend registration-secret configuration could not be fully verified.
+
+## 11. Assignment Summary
+
+This assignment demonstrates an Angular application integrated with a real ASP.NET Core API.
+
+The main learning areas are:
+
+- Angular standalone architecture.
+- Signals-based state management.
+- Zoneless change detection.
+- Typed API integration.
+- Authentication and HTTP interceptors.
+- Loading, error, and empty states.
+- Pagination, filtering, and responsive UI.
+- Automated testing and browser verification.
+
+The application was built and tested against the existing ThinkBridge QuotesApi backend.

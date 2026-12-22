@@ -1,0 +1,23 @@
+<section class="summary" aria-labelledby="summary-heading">
+  <h2 id="summary-heading" class="visually-hidden">Summary</h2>
+  <app-stat-card
+    label="Quotes on server"
+    [value]="summary()?.totalOnServer ?? null"
+    hint="Total reported by the API"
+  />
+  <app-stat-card
+    label="Loaded on this page"
+    [value]="summary()?.loadedOnPage ?? null"
+    [hint]="pageHint()"
+  />
+  <app-stat-card
+    label="Showing"
+    [value]="summary()?.showing ?? null"
+    hint="After search and filter"
+  />
+  <app-stat-card
+    label="Likes on this page"
+    [value]="summary()?.likesOnPage ?? null"
+    hint="Across the loaded quotes"
+  />
+</section>

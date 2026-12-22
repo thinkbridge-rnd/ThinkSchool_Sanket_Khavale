@@ -1,0 +1,108 @@
+:host {
+  display: block;
+  height: 100%;
+}
+
+.quote-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  height: 100%;
+  padding: var(--space-8) var(--space-6) var(--space-5);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-card);
+
+  &:hover {
+    border-color: var(--color-border-strong);
+    box-shadow: var(--shadow-card-hover);
+  }
+}
+
+.quote-card--liked,
+.quote-card--liked:hover {
+  border-top: 3px solid var(--color-accent);
+}
+
+// Large decorative opening quote mark.
+.quote-card__mark {
+  position: absolute;
+  top: var(--space-2);
+  left: var(--space-5);
+  font-family: var(--font-display);
+  font-size: 3.5rem;
+  line-height: 1;
+  color: var(--color-primary-soft);
+  pointer-events: none;
+}
+
+.quote-card__text {
+  position: relative;
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--font-size-lg);
+  line-height: 1.55;
+
+  p {
+    margin: 0;
+  }
+}
+
+.quote-card__author {
+  margin: 0;
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  color: var(--color-text-muted);
+
+  &::before {
+    content: '— ';
+  }
+}
+
+.quote-card__footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-top: auto;
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--color-border);
+}
+
+.quote-card__count {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.quote-card__heart {
+  font-size: 1.1rem;
+  color: var(--color-text-muted);
+
+  .quote-card--liked & {
+    color: var(--color-accent);
+  }
+}
+
+.quote-card__likes {
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.quote-card__like {
+  min-width: 6.5rem;
+  padding: var(--space-1) var(--space-4);
+}
+
+.quote-card__login {
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+}
+
+.quote-card__feedback {
+  margin: 0;
+  font-size: var(--font-size-sm);
+}

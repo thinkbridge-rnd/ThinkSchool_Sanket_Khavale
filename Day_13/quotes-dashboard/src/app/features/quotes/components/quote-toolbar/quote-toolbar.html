@@ -1,0 +1,59 @@
+<section class="toolbar" aria-label="Search and filter">
+  <div class="toolbar__search" role="search">
+    <label class="toolbar__label" for="quote-search">Search quotes</label>
+    <div class="toolbar__search-row">
+      <input
+        #search
+        id="quote-search"
+        type="search"
+        placeholder="Search by author or quote text"
+        autocomplete="off"
+        aria-describedby="quote-search-hint"
+        [value]="query()"
+        (input)="queryChange.emit(search.value)"
+      />
+      @if (query()) {
+        <button type="button" class="btn btn--ghost" (click)="clearSearch.emit(); search.focus()">
+          Clear<span class="visually-hidden"> search</span>
+        </button>
+      }
+    </div>
+    <p id="quote-search-hint" class="toolbar__hint">
+      Searches the {{ loadedCount() }} quotes loaded on this page.
+    </p>
+  </div>
+
+  <fieldset class="toolbar__filters">
+    <legend class="toolbar__label">Show</legend>
+    <div class="segmented">
+      @for (option of filters; track option.value) {
+        <label class="segmented__option">
+          <input
+            type="radio"
+            name="quote-filter"
+            [value]="option.value"
+            [checked]="filter() === option.value"
+            (change)="filterChange.emit(option.value)"
+          />
+          <span>{{ option.label }}</span>
+        </label>
+      }
+    </div>
+    <div class="toolbar__filter-note">
+      @switch (filter()) {
+        @case ('most-liked') {
+          <p class="toolbar__hint">This page's quotes, most likes first.</p>
+        }
+        @case ('random') {
+          <p class="toolbar__hint">One random quote from this page.</p>
+          <button type="button" class="btn btn--secondary toolbar__another" (click)="pickRandom.emit()">
+            Show another
+          </button>
+        }
+        @default {
+          <p class="toolbar__hint">This page's quotes in API order.</p>
+        }
+      }
+    </div>
+  </fieldset>
+</section>
