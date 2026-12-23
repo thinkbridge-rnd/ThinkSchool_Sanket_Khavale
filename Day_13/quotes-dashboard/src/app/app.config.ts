@@ -13,6 +13,7 @@ import { AuthService } from './core/auth/auth.service';
 import { EntraAuthService } from './core/auth/entra/entra-auth.service';
 import { provideEntraAuth } from './core/auth/entra/entra.providers';
 import { authInterceptor } from './core/interceptors/auth.interceptor';
+import { retryInterceptor } from './core/interceptors/retry.interceptor';
 
 export const appConfig: ApplicationConfig = {
   providers: [
@@ -22,7 +23,8 @@ export const appConfig: ApplicationConfig = {
     provideRouter(routes),
     // Registers HttpClient for inject(HttpClient). withFetch() uses the browser Fetch API.
     // authInterceptor attaches the internal OR the Microsoft access token, by auth mode.
-    provideHttpClient(withFetch(), withInterceptors([authInterceptor])),
+    // retryInterceptor comes second, so authInterceptor still handles every 401.
+    provideHttpClient(withFetch(), withInterceptors([authInterceptor, retryInterceptor])),
     // Microsoft Entra (MSAL). With placeholder config, MSAL is not registered at all.
     provideEntraAuth(),
     // Before the first screen renders, turn a stored refresh token back into a session.
