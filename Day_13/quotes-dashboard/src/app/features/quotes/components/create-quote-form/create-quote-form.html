@@ -1,8 +1,7 @@
 <div class="create-quote" [class.create-quote--busy]="submitting()">
   <form
     class="create-quote__form"
-    [formGroup]="form"
-    (ngSubmit)="submit()"
+    (submit)="submit($event)"
     [attr.aria-busy]="submitting()"
     novalidate
   >
@@ -12,7 +11,7 @@
         #authorInput
         id="create-quote-author"
         type="text"
-        formControlName="author"
+        [formField]="form.author"
         autocomplete="off"
         aria-required="true"
         [readOnly]="submitting()"
@@ -37,7 +36,7 @@
       <textarea
         #textInput
         id="create-quote-text"
-        formControlName="text"
+        [formField]="form.text"
         rows="4"
         aria-required="true"
         [readOnly]="submitting()"
