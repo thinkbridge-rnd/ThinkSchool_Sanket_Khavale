@@ -19,7 +19,7 @@ export interface QuoteSummary {
 /**
  * Four summary cards. The server total and the page counts are kept apart on
  * purpose: 10,000 quotes on the server is not 20 quotes on this page.
- * With no data (loading or error) every card shows a dash, not 0.
+ * With no data every card shows a shimmer while loading and a dash after an error, never 0.
  */
 @Component({
   selector: 'app-summary-cards',
@@ -30,6 +30,7 @@ export interface QuoteSummary {
 })
 export class SummaryCards {
   readonly summary = input.required<QuoteSummary | null>();
+  readonly loading = input(false);
 
   protected readonly pageHint = computed(() => {
     const summary = this.summary();

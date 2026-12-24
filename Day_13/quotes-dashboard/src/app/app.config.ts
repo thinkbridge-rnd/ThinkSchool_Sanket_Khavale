@@ -6,7 +6,7 @@ import {
   provideZonelessChangeDetection,
 } from '@angular/core';
 import { provideHttpClient, withFetch, withInterceptors } from '@angular/common/http';
-import { provideRouter } from '@angular/router';
+import { provideRouter, withViewTransitions } from '@angular/router';
 
 import { routes } from './app.routes';
 import { AuthService } from './core/auth/auth.service';
@@ -20,7 +20,8 @@ export const appConfig: ApplicationConfig = {
     provideBrowserGlobalErrorListeners(),
     // Angular 21 is zoneless by default; declared explicitly so the choice is visible.
     provideZonelessChangeDetection(),
-    provideRouter(routes),
+    // Cross-fades between pages (see styles.scss). Browsers without View Transitions just navigate.
+    provideRouter(routes, withViewTransitions({ skipInitialTransition: true })),
     // Registers HttpClient for inject(HttpClient). withFetch() uses the browser Fetch API.
     // authInterceptor attaches the internal OR the Microsoft access token, by auth mode.
     // retryInterceptor comes second, so authInterceptor still handles every 401.

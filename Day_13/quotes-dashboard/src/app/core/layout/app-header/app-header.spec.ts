@@ -17,6 +17,7 @@ import { AuthApiService } from '../../auth/auth-api.service';
 import { AuthService } from '../../auth/auth.service';
 import { RefreshTokenStorage } from '../../auth/refresh-token-storage';
 import { authInterceptor } from '../../interceptors/auth.interceptor';
+import { ToastService } from '../toast/toast.service';
 import { AppHeader } from './app-header';
 
 const BACKEND = 'http://localhost:5029';
@@ -55,6 +56,7 @@ describe('AppHeader', () => {
     Array.from(el.querySelectorAll('a')).find((a) => a.textContent?.trim() === text) ?? null;
   const logoutButton = () => el.querySelector<HTMLButtonElement>('.app-header__logout');
   const notice = () => el.querySelector('.app-header__notice');
+  const toasts = () => TestBed.inject(ToastService).toasts().map((toast) => toast.text);
 
   async function waitFor(condition: () => boolean, what: string): Promise<void> {
     for (let i = 0; i < 400; i++) {
@@ -116,12 +118,12 @@ describe('AppHeader', () => {
 
     const oldRefreshToken = TestBed.inject(RefreshTokenStorage).read()!;
     logoutButton()!.click();
-    await waitFor(() => notice() !== null, 'logout notice');
+    await waitFor(() => toasts().length > 0, 'logout toast');
 
     expect(auth.isAuthenticated()).toBe(false);
     expect(link('Log in')).not.toBeNull();
-    expect(notice()?.textContent).toContain('You have been logged out.');
-    expect(notice()?.getAttribute('role')).toBe('status');
+    expect(toasts()).toEqual(['You have logged out successfully.']);
+    expect(notice()).toBeNull();
     expect(TestBed.inject(RefreshTokenStorage).read()).toBeNull();
 
     // Proof from the server: the old refresh token no longer works.
@@ -129,19 +131,23 @@ describe('AppHeader', () => {
       (error: unknown) => error,
     );
     expect((reuse as HttpErrorResponse).status).toBe(401);
-
-    el.querySelector<HTMLButtonElement>('.app-header__dismiss')!.click();
-    await fixture.whenStable();
-    expect(notice()).toBeNull();
-    console.log('[verify] header logout: notice shown, refresh with old token ->', (reuse as HttpErrorResponse).status);
+    console.log('[verify] header logout: toast shown, refresh with old token ->', (reuse as HttpErrorResponse).status);
   });
 
-  it('an old logout message does not come back after signing in and out elsewhere', async (ctx) => {
+  it('an old logout warning does not come back after signing in and out elsewhere', async (ctx) => {
     if (!backendUp || !haveCredentials) ctx.skip();
     await auth.login(EMAIL, PASSWORD);
     await fixture.whenStable();
-    logoutButton()!.click();
-    await waitFor(() => notice() !== null, 'first logout notice');
+    const refreshToken = TestBed.inject(RefreshTokenStorage).read()!;
+    logoutUnreachable = true;
+    try {
+      logoutButton()!.click();
+      await waitFor(() => notice() !== null, 'first logout warning');
+    } finally {
+      // Revoke the token the failed logout left active, on the real server.
+      logoutUnreachable = false;
+      await firstValueFrom(TestBed.inject(AuthApiService).logout({ refreshToken }));
+    }
 
     await auth.login(EMAIL, PASSWORD);
     await fixture.whenStable();
@@ -168,6 +174,10 @@ describe('AppHeader', () => {
       expect(notice()?.classList.contains('alert--warning')).toBe(true);
       expect(notice()?.textContent).toContain('the server could not revoke your session');
       expect(notice()?.textContent).toContain('Cannot reach the server');
+
+      el.querySelector<HTMLButtonElement>('.app-header__dismiss')!.click();
+      await fixture.whenStable();
+      expect(notice()).toBeNull();
     } finally {
       // Revoke the token the failed logout left active, on the real server.
       logoutUnreachable = false;

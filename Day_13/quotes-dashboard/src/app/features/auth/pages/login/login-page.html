@@ -55,9 +55,6 @@
         }
         @if (logoutResult(); as result) {
           @switch (result.kind) {
-            @case ('revoked') {
-              <div class="alert alert--success" role="status">You have been logged out.</div>
-            }
             @case ('revoke-failed') {
               <div class="alert alert--warning" role="status">
                 You are logged out on this device, but the server could not revoke your session:
