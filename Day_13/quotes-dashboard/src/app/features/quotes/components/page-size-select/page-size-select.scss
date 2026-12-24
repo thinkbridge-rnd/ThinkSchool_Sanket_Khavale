@@ -1,0 +1,100 @@
+:host {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.page-size__label {
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+  white-space: nowrap;
+}
+
+.page-size__control {
+  position: relative;
+}
+
+// Same box as the search field.
+.page-size__trigger {
+  position: relative;
+  min-width: 4.75rem;
+  padding: var(--space-2) var(--space-8) var(--space-2) var(--space-3);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  user-select: none;
+  transition: border-color 150ms ease;
+
+  &:hover,
+  &[aria-expanded='true'] {
+    border-color: var(--color-primary);
+  }
+
+  // Chevron, drawn with borders so it also shows in high-contrast mode.
+  &::after {
+    content: '';
+    position: absolute;
+    top: 50%;
+    right: var(--space-3);
+    width: 0.45rem;
+    height: 0.45rem;
+    border: solid var(--color-text-muted);
+    border-width: 0 2px 2px 0;
+    transform: translateY(-70%) rotate(45deg);
+  }
+
+  &[aria-expanded='true']::after {
+    transform: translateY(-30%) rotate(225deg);
+  }
+}
+
+// Opens upwards: the pagination bar is the last thing on the page.
+.page-size__list {
+  position: absolute;
+  bottom: calc(100% + var(--space-1));
+  left: 0;
+  z-index: 10;
+  min-width: 100%;
+  margin: 0;
+  padding: var(--space-1);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow-card-hover);
+  list-style: none;
+}
+
+.page-size__option {
+  position: relative;
+  padding: var(--space-2) var(--space-8) var(--space-2) var(--space-3);
+  border-radius: calc(var(--radius-sm) - 2px);
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+
+  // The current size: bold, with a check mark, so it does not rely on colour.
+  &[aria-selected='true'] {
+    font-weight: 700;
+    color: var(--color-primary);
+
+    &::after {
+      content: '';
+      position: absolute;
+      top: 50%;
+      right: var(--space-3);
+      width: 0.35rem;
+      height: 0.65rem;
+      border: solid currentColor;
+      border-width: 0 2px 2px 0;
+      transform: translateY(-60%) rotate(45deg);
+    }
+  }
+}
+
+// One highlight for the mouse and the arrow keys.
+.page-size__option--active {
+  background: var(--color-primary-soft);
+  outline: 2px solid var(--color-focus);
+  outline-offset: -2px;
+}

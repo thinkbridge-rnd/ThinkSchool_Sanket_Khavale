@@ -1,7 +1,8 @@
 import { ChangeDetectionStrategy, Component, computed, inject, linkedSignal, signal } from '@angular/core';
-import { RouterLink, RouterLinkActive } from '@angular/router';
+import { Router, RouterLink, RouterLinkActive } from '@angular/router';
 
 import { AuthService, LogoutResult } from '../../auth/auth.service';
+import { ToastService } from '../toast/toast.service';
 
 interface HeaderNotice {
   tone: 'success' | 'warning';
@@ -13,8 +14,8 @@ interface HeaderNotice {
  *  - Anonymous: Log in / Register links.
  *  - Signed in: who is signed in, and Log out (AuthService decides how).
  *
- * All auth state comes from AuthService; the header keeps only the result
- * of a logout started here, to say whether the server revoked the session.
+ * All auth state comes from AuthService. A successful logout shows a toast; the header
+ * keeps the result of a logout started here to warn if the server did not revoke it.
  */
 @Component({
   selector: 'app-header',
@@ -25,6 +26,8 @@ interface HeaderNotice {
 })
 export class AppHeader {
   private readonly auth = inject(AuthService);
+  private readonly router = inject(Router);
+  private readonly toasts = inject(ToastService);
 
   protected readonly authMode = this.auth.authMode;
   protected readonly displayName = this.auth.displayName;
@@ -33,7 +36,7 @@ export class AppHeader {
 
   /**
    * Result of the last logout started here. linkedSignal resets it whenever the
-   * signed-in state changes, so an old "logged out" message never reappears
+   * signed-in state changes, so an old message never reappears
    * after the user signs in again (or signs out from another page).
    */
   private readonly logoutResult = linkedSignal<boolean, LogoutResult | null>({
@@ -55,6 +58,13 @@ export class AppHeader {
       // AuthService clears the session first, then (for internal sessions) asks the server to revoke it.
       const result = await this.auth.logout();
       this.logoutResult.set(result);
+      if (result.kind === 'revoked' || result.kind === 'nothing-to-revoke') {
+        this.toasts.showInfo('You have logged out successfully.');
+      }
+      // The open page may be for signed-in users only, such as a quote's details.
+      if (!this.auth.isAuthenticated()) {
+        void this.router.navigateByUrl('/');
+      }
     } finally {
       this.loggingOut.set(false);
     }
@@ -65,11 +75,12 @@ export class AppHeader {
   }
 }
 
-function describeLogout(result: LogoutResult): HeaderNotice {
+/** Null: a toast already said it. */
+function describeLogout(result: LogoutResult): HeaderNotice | null {
   switch (result.kind) {
     case 'revoked':
     case 'nothing-to-revoke':
-      return { tone: 'success', message: 'You have been logged out.' };
+      return null;
     case 'revoke-failed':
       return {
         tone: 'warning',

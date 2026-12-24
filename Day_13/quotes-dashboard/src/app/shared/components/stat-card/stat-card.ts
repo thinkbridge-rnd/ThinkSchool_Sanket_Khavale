@@ -11,7 +11,8 @@ import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 })
 export class StatCard {
   readonly label = input.required<string>();
-  /** Null while the value is not known yet: shown as a dash, never as 0. */
+  /** Null while the value is not known: a shimmer while loading, otherwise a dash. Never 0. */
   readonly value = input.required<number | null>();
+  readonly loading = input(false);
   readonly hint = input<string | null>(null);
 }

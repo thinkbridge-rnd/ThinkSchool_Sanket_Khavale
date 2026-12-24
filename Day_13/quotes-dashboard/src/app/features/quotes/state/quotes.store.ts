@@ -3,6 +3,7 @@ import { firstValueFrom } from 'rxjs';
 
 import { AuthService } from '../../../core/auth/auth.service';
 import { describeApiError } from '../../../core/http/api-error';
+import { ToastService } from '../../../core/layout/toast/toast.service';
 import {
   LikeActionResponse,
   QuoteLikeStatus,
@@ -29,9 +30,9 @@ export type QuotesLoadStatus = 'idle' | 'loading' | 'error' | 'empty' | 'ready';
 /** Backend default and the size we request. The backend accepts 1..100. */
 export const DEFAULT_PAGE_SIZE = 20;
 
-/** The message shown on one quote card after a like/unlike attempt. */
+/** A problem with a like/unlike, shown on that quote's card. Success is a toast instead. */
 export interface LikeFeedback {
-  kind: 'success' | 'warning' | 'error' | 'login-required';
+  kind: 'warning' | 'error' | 'login-required';
   message: string;
 }
 
@@ -49,6 +50,7 @@ export class QuotesStore {
   private readonly api = inject(QuotesApiService);
   private readonly likesApi = inject(QuoteLikesApiService);
   private readonly auth = inject(AuthService);
+  private readonly toast = inject(ToastService);
 
   // ---------------------------------------------------------------------------
   // Source state: signal()
@@ -77,7 +79,7 @@ export class QuotesStore {
   private readonly _reloadToken = signal(0);
   /** Ids of quotes whose like/unlike (and its like-status follow-up) is still running. */
   private readonly _likePendingIds = signal<ReadonlySet<number>>(new Set());
-  /** Last like outcome per quote id, shown on that quote's card. */
+  /** Last like problem per quote id, shown on that quote's card. */
   private readonly _likeFeedback = signal<ReadonlyMap<number, LikeFeedback>>(new Map());
 
   // Read-only views: components can read but not write.
@@ -355,7 +357,7 @@ export class QuotesStore {
    *  - One request per quote at a time: further clicks are ignored while pending.
    *  - Nothing changes on screen until the server answers. After a 200 the
    *    card is updated from GET like-status (the server's count and state),
-   *    never from a locally computed count.
+   *    never from a locally computed count, and a toast shows the server's message.
    *  - 401/403/404/network errors leave the quote unchanged and show a message.
    */
   async toggleLike(quoteId: number): Promise<void> {
@@ -410,7 +412,11 @@ export class QuotesStore {
         return;
       }
       this.applyLikeStatus(quoteId, status);
-      this.setLikeFeedback(quoteId, { kind: 'success', message: result.message });
+      if (quote.isLikedByCurrentUser) {
+        this.toast.showInfo(result.message); // unliked
+      } else {
+        this.toast.showSuccess(result.message);
+      }
     } finally {
       this.setLikePending(quoteId, false);
     }

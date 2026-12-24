@@ -32,7 +32,26 @@ describe('SummaryCards', () => {
     el = fixture.nativeElement as HTMLElement;
   });
 
-  it('no data yet: every card shows a dash ("Not loaded yet"), never 0', async () => {
+  it('loading: every card shows a decorative shimmer and "Loading"; it ends with data or an error', async () => {
+    const shimmers = () => el.querySelectorAll('.stat-card__shimmer[aria-hidden="true"]').length;
+    fixture.componentRef.setInput('summary', null);
+    fixture.componentRef.setInput('loading', true);
+    await fixture.whenStable();
+    expect(shimmers()).toBe(4);
+    expect(values().map((card) => card.value)).toEqual(['Loading', 'Loading', 'Loading', 'Loading']);
+
+    fixture.componentRef.setInput('loading', false); // failed: still no data
+    await fixture.whenStable();
+    expect(shimmers()).toBe(0);
+    expect(values()[0].value).toContain('Not loaded yet');
+
+    fixture.componentRef.setInput('summary', INPUT);
+    await fixture.whenStable();
+    expect(shimmers()).toBe(0);
+    expect(values()[0].value).toBe('12,345');
+  });
+
+  it('no data and not loading: every card shows a dash ("Not loaded yet"), never 0', async () => {
     fixture.componentRef.setInput('summary', null);
     await fixture.whenStable();
 

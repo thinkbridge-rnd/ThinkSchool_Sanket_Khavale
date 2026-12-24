@@ -11,11 +11,28 @@
   list-style: none;
 }
 
-// Static placeholders (no animation): same footprint as a quote card.
+// Loaded quotes fade in over the place of the skeletons.
+.quote-list--loaded {
+  animation: quote-list-in 200ms ease-out;
+}
+
+@keyframes quote-list-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .quote-list--loaded {
+    animation: none;
+  }
+}
+
+// Static placeholders (no animation): same footprint as a quote card with two lines of text.
 .skeleton-card {
   display: grid;
   gap: var(--space-3);
-  min-height: 12rem;
+  min-height: 15rem;
   padding: var(--space-6);
   background: var(--color-surface);
   border: 1px solid var(--color-border);

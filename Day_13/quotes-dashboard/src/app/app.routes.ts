@@ -1,5 +1,7 @@
 import { Routes } from '@angular/router';
 
+import { authGuard } from './core/auth/auth.guard';
+
 export const routes: Routes = [
   {
     path: '',
@@ -18,6 +20,15 @@ export const routes: Routes = [
     title: 'Register · Quotes Explorer',
     loadComponent: () =>
       import('./features/auth/pages/register/register-page').then((m) => m.RegisterPage),
+  },
+  {
+    path: 'quotes/:id',
+    title: 'Quote details · Quotes Explorer',
+    canActivate: [authGuard],
+    loadComponent: () =>
+      import('./features/quotes/pages/quote-detail/quote-detail-page').then(
+        (m) => m.QuoteDetailPage,
+      ),
   },
   { path: '**', redirectTo: '' },
 ];

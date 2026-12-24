@@ -1,0 +1,126 @@
+// Shared stroke style for the inline icons (no icon package).
+svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+// Bottom-right stack, newest at the bottom. It is anchored at the bottom, so a toast
+// leaving from the top does not move the others.
+.toast-region {
+  position: fixed;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  right: var(--space-5);
+  bottom: var(--space-5);
+  z-index: 1000;
+  max-width: calc(100vw - 2 * var(--space-5));
+  pointer-events: none; // the gaps must not block the page
+}
+
+// Holds one toast's place. Its single row grows from 0fr to 1fr and back, so the toasts
+// above glide instead of jumping. Transitions rather than keyframes: a toast that is
+// removed while still entering turns around from where it is.
+.toast-slot {
+  display: grid;
+  grid-template-rows: 1fr;
+  // Opens below the gap, so the gap to the toast above is there from the start; keeps the shadow.
+  clip-path: inset(var(--space-3) -3rem -3rem);
+  transition: grid-template-rows 220ms ease-out;
+
+  @starting-style {
+    grid-template-rows: 0fr;
+  }
+}
+
+.toast-slot__content {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  min-height: 0;
+}
+
+// Pushed the oldest toast out: come in once that one has faded.
+.toast-slot--replacing,
+.toast-slot--replacing .toast {
+  transition-delay: 180ms;
+}
+
+// First fade out while rising into the gap above, then close the empty place.
+.toast-slot--leaving {
+  grid-template-rows: 0fr;
+  clip-path: inset(0 -3rem -3rem); // room to rise
+  transition: grid-template-rows 160ms ease-in-out 180ms;
+
+  .toast {
+    pointer-events: none;
+    opacity: 0;
+    transform: translateY(-8px);
+    transition:
+      opacity 180ms ease-in,
+      transform 180ms ease-in;
+  }
+}
+
+.toast {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: var(--space-3);
+  margin-top: var(--space-3);
+  padding: var(--space-3) var(--space-3) var(--space-3) var(--space-4);
+  border: 1px solid currentColor;
+  border-left-width: 4px;
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-card-hover);
+  pointer-events: auto;
+  transition: opacity 220ms ease-out;
+
+  @starting-style {
+    opacity: 0;
+  }
+}
+
+.toast__icon {
+  width: 1.4rem;
+  height: 1.4rem;
+  flex: none;
+}
+
+.toast__message {
+  margin: 0;
+  font-weight: 600;
+}
+
+.toast__dismiss {
+  display: inline-grid;
+  place-items: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+
+  svg {
+    width: 1rem;
+    height: 1rem;
+  }
+
+  &:hover {
+    background: color-mix(in srgb, currentColor 12%, transparent);
+  }
+}
+
+// Toasts appear and disappear at once.
+@media (prefers-reduced-motion: reduce) {
+  .toast-slot,
+  .toast-slot .toast {
+    transition: none;
+  }
+}
