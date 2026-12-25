@@ -124,8 +124,8 @@ describe('QuotesStore stale-response race (real backend)', () => {
 
     store.nextPage();
     TestBed.tick(); // effect run #2 -> page 2 request
-    await waitMs(300); // let the backend answer page 2; delivery is held for 800 ms
-    expect(events).toContain('p2: backend answered');
+    // Wait for the real answer, however busy the backend is; its delivery is then held for 800 ms.
+    await vi.waitFor(() => expect(events).toContain('p2: backend answered'), { timeout: 5_000 });
     expect(store.status()).toBe('loading');
 
     store.nextPage(); // page 3 while page 2's response is still held
@@ -151,7 +151,7 @@ describe('QuotesStore stale-response race (real backend)', () => {
     expect(store.page()).toBe(3);
     expect(store.status()).toBe('ready');
     expect(store.quotes().map((q) => q.id)).toEqual(direct.items.map((q) => q.id));
-  });
+  }, 15_000);
 });
 
 describe('QuotesStore with the backend unavailable', () => {

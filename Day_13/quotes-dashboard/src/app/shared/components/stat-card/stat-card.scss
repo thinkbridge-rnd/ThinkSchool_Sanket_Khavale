@@ -28,6 +28,16 @@
   font-variant-numeric: tabular-nums;
 }
 
+// Stands in for the number: as tall as its digits, so the line keeps its height.
+// Static, like the other placeholders: an endless animation repaints on every frame.
+.stat-card__shimmer {
+  display: inline-block;
+  width: 3ch;
+  height: 0.75em;
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-muted);
+}
+
 .stat-card__hint {
   margin: var(--space-1) 0 0;
   font-size: var(--font-size-xs);

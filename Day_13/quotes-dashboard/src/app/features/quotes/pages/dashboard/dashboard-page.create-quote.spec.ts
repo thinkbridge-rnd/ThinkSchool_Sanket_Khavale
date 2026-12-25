@@ -12,6 +12,7 @@ import { computed, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 
+import { ToastService } from '../../../../core/layout/toast/toast.service';
 import { installDialogTestDouble } from '../../../../../testing/dialog-test-double';
 import { AuthMode, AuthService } from '../../../../core/auth/auth.service';
 import { QuotePageResponse } from '../../../../core/models/quote.models';
@@ -86,7 +87,7 @@ describe('DashboardPage - Create Quote', () => {
     expect(el.querySelector('app-create-quote-form')).toBeNull();
     const link = el.querySelector<HTMLAnchorElement>('a.create-quote-trigger')!;
     expect(link.textContent?.trim()).toBe('Login to Create Quote');
-    expect(link.getAttribute('href')).toBe('/login');
+    expect(link.getAttribute('href')).toBe('/login?returnUrl=%2F');
   });
 
   it('signed in: only the Create Quote button shows, next to the Quotes heading; the form is collapsed', async () => {
@@ -109,7 +110,7 @@ describe('DashboardPage - Create Quote', () => {
     listRequest().flush(page(6));
     await fixture.whenStable();
     expect(createDialog().open).toBe(false);
-    expect(el.querySelector('.toast__message')?.textContent?.trim()).toBe('Quote created successfully!');
+    expect(TestBed.inject(ToastService).toasts().at(-1)?.text).toBe('Quote created successfully!');
   });
 
   it('a failed create keeps the popup open and does not reload the list', async () => {
@@ -121,6 +122,6 @@ describe('DashboardPage - Create Quote', () => {
     http.expectNone((req) => req.method === 'GET');
     expect(createDialog().open).toBe(true);
     expect(el.querySelector<HTMLInputElement>('#create-quote-author')!.value).toBe('Robert Frost');
-    expect(el.querySelector('.toast')).toBeNull();
+    expect(TestBed.inject(ToastService).toasts()).toEqual([]);
   });
 });

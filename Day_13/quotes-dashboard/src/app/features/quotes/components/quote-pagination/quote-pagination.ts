@@ -1,11 +1,14 @@
 import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
 
+import { PageSizeSelect } from '../page-size-select/page-size-select';
+
 /**
  * Previous / Next navigation, page status, and page-size selection.
  * Presentational only.
  */
 @Component({
   selector: 'app-quote-pagination',
+  imports: [PageSizeSelect],
   templateUrl: './quote-pagination.html',
   styleUrl: './quote-pagination.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -20,9 +23,4 @@ export class QuotePagination {
   readonly previous = output<void>();
   readonly next = output<void>();
   readonly pageSizeChange = output<number>();
-
-  onPageSizeChange(event: Event): void {
-    const size = Number((event.target as HTMLSelectElement).value);
-    this.pageSizeChange.emit(size);
-  }
 }

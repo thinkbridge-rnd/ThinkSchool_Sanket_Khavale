@@ -1,6 +1,7 @@
 /**
  * CreateQuoteDialog: the Create Quote button, the popup around the existing
- * CreateQuoteForm, focus handling, closing rules and the success toast.
+ * CreateQuoteForm, focus handling, closing rules and the success message.
+ * How the toast itself looks and disappears is covered by toast-region.spec.ts.
  *
  * jsdom has no <dialog>.showModal(): installDialogTestDouble only toggles `open`.
  * The browser's own focus trap / inert page / backdrop are NOT proven here.
@@ -12,8 +13,9 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 
 import { installDialogTestDouble } from '../../../../../testing/dialog-test-double';
+import { ToastService } from '../../../../core/layout/toast/toast.service';
 import { QuoteResponse } from '../../../../core/models/quote.models';
-import { CreateQuoteDialog, TOAST_DURATION_MS } from './create-quote-dialog';
+import { CreateQuoteDialog } from './create-quote-dialog';
 
 const createdQuote: QuoteResponse = {
   id: 77,
@@ -34,7 +36,7 @@ describe('CreateQuoteDialog', () => {
   const closeButton = () => el.querySelector<HTMLButtonElement>('.create-quote-dialog__close')!;
   const author = () => el.querySelector<HTMLInputElement>('#create-quote-author')!;
   const text = () => el.querySelector<HTMLTextAreaElement>('#create-quote-text')!;
-  const toastRegion = () => el.querySelector('.toast-region')!;
+  const toastText = () => TestBed.inject(ToastService).toasts().at(-1)?.text;
 
   async function type(control: HTMLInputElement | HTMLTextAreaElement, value: string): Promise<void> {
     control.value = value;
@@ -75,17 +77,14 @@ describe('CreateQuoteDialog', () => {
     await fixture.whenStable();
   });
 
-  afterEach(() => {
-    vi.useRealTimers();
-    http.verify();
-  });
+  afterEach(() => http.verify());
 
   it('signed out: a "Login to Create Quote" button to /login with a decorative pen icon, no dialog', async () => {
     fixture.componentRef.setInput('canCreate', false);
     await fixture.whenStable();
     const link = el.querySelector<HTMLAnchorElement>('a.create-quote-trigger')!;
     expect(link.textContent?.trim()).toBe('Login to Create Quote');
-    expect(link.getAttribute('href')).toBe('/login');
+    expect(link.getAttribute('href')).toBe('/login?returnUrl=%2F');
     expect(link.querySelector('svg')?.getAttribute('aria-hidden')).toBe('true');
     expect(dialog()).toBeNull();
   });
@@ -168,48 +167,21 @@ describe('CreateQuoteDialog', () => {
     expect(dialog().open).toBe(true);
     expect(author().value).toBe('Robert Frost');
     expect(el.querySelector('.create-quote__general-error')?.textContent).toContain('HTTP 500');
-    expect(toastRegion().textContent?.trim()).toBe('');
+    expect(toastText()).toBeUndefined();
     expect(created).toEqual([]);
   });
 
-  it('success: the popup closes, a bottom-right toast is announced and then dismissed', async () => {
-    await openDialog();
-    await fillValidAndSubmit();
-    const request = http.expectOne('/api/quotes');
-
-    // Fake timers only from here, and render with TestBed.tick(): whenStable() needs real timers.
-    vi.useFakeTimers();
-    request.flush(createdQuote, { status: 201, statusText: 'Created' });
-    TestBed.tick();
-
-    expect(dialog().open).toBe(false);
-    expect(document.activeElement).toBe(trigger());
-    expect(created).toEqual([createdQuote]);
-    expect(toastRegion().getAttribute('role')).toBe('status');
-    expect(toastRegion().querySelector('.toast__message')?.textContent?.trim()).toBe('Quote created successfully!');
-    expect(toastRegion().querySelector('.toast__icon')?.getAttribute('aria-hidden')).toBe('true');
-
-    vi.advanceTimersByTime(TOAST_DURATION_MS - 100);
-    TestBed.tick();
-    expect(toastRegion().querySelector('.toast')).not.toBeNull();
-    vi.advanceTimersByTime(100);
-    TestBed.tick();
-    expect(toastRegion().querySelector('.toast')).toBeNull();
-  });
-
-  it('the toast can be dismissed with its close button', async () => {
+  it('success: the popup closes, focus returns, a toast says so and the form is reset', async () => {
     await openDialog();
     await fillValidAndSubmit();
     http.expectOne('/api/quotes').flush(createdQuote, { status: 201, statusText: 'Created' });
     await fixture.whenStable();
 
-    const dismiss = toastRegion().querySelector<HTMLButtonElement>('.toast__dismiss')!;
-    expect(dismiss.getAttribute('aria-label')).toBe('Dismiss notification');
-    dismiss.click();
-    await fixture.whenStable();
-    expect(toastRegion().querySelector('.toast')).toBeNull();
+    expect(dialog().open).toBe(false);
+    expect(document.activeElement).toBe(trigger());
+    expect(created).toEqual([createdQuote]);
+    expect(toastText()).toBe('Quote created successfully!');
 
-    // After a success the form was reset: reopening shows it empty.
     await openDialog();
     expect(author().value).toBe('');
     expect(text().value).toBe('');

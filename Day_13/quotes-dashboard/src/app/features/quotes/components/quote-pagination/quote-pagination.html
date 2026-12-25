@@ -12,15 +12,11 @@
   <p class="pagination__status">
     Page <strong>{{ page() }}</strong> of <strong>{{ totalPages() }}</strong>
   </p>
-  <div class="pagination__size">
-    <label for="page-size">Quotes per page:</label>
-    <select id="page-size" [value]="pageSize()" (change)="onPageSizeChange($event)">
-      <option [value]="10">10</option>
-      <option [value]="20">20</option>
-      <option [value]="50">50</option>
-      <option [value]="100">100</option>
-    </select>
-  </div>
+  <app-page-size-select
+    class="pagination__size"
+    [pageSize]="pageSize()"
+    (pageSizeChange)="pageSizeChange.emit($event)"
+  />
 
   <button
     type="button"

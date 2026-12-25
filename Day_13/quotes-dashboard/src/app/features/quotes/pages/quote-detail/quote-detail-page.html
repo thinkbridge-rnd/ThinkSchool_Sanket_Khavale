@@ -1,0 +1,68 @@
+<div class="quote-page">
+  <a class="quote-page__back" routerLink="/"><span aria-hidden="true">&larr;</span> Back to dashboard</a>
+
+  <section class="quote-page__card" aria-labelledby="quote-page-heading">
+    <h1 id="quote-page-heading" class="quote-page__heading" tabindex="-1" #heading>Quote details</h1>
+
+    @switch (view()) {
+      @case ('invalid') {
+        <app-state-message
+          tone="error"
+          title="Invalid quote ID"
+          message="The address must end with a positive whole number, for example /quotes/12."
+        />
+      }
+      @case ('error') {
+        <app-state-message
+          tone="error"
+          title="Quote details could not be loaded"
+          [message]="store.error()"
+          actionLabel="Retry"
+          (action)="store.reload()"
+        />
+      }
+      @case ('not-found') {
+        <app-state-message
+          title="Quote not found"
+          message="The Quotes API has no quote with this id. It may have been deleted."
+        />
+      }
+      @case ('ready') {
+        @if (store.quote(); as quote) {
+          <article class="quote-page__body">
+            <blockquote class="quote-page__text">
+              <p>{{ quote.text }}</p>
+            </blockquote>
+            <p class="quote-page__author">{{ quote.author }}</p>
+            <dl class="quote-page__facts">
+              <div>
+                <dt>Quote</dt>
+                <dd>#{{ quote.id }}</dd>
+              </div>
+              <div>
+                <dt>Likes</dt>
+                <dd class="quote-page__likes">{{ likeCountLabel() }}</dd>
+              </div>
+              @if (isAuthenticated()) {
+                <div>
+                  <dt>Your like</dt>
+                  <dd class="quote-page__liked">
+                    {{ quote.isLikedByCurrentUser ? 'You like this quote' : 'Not liked yet' }}
+                  </dd>
+                </div>
+              }
+            </dl>
+          </article>
+        }
+      }
+      @default {
+        <p class="visually-hidden" role="status">Loading quote details…</p>
+        <div class="quote-page__skeleton" aria-hidden="true">
+          <span class="skeleton-line skeleton-line--wide"></span>
+          <span class="skeleton-line"></span>
+          <span class="skeleton-line skeleton-line--short"></span>
+        </div>
+      }
+    }
+  </section>
+</div>

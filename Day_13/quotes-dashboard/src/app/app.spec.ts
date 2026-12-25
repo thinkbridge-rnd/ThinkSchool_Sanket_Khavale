@@ -33,5 +33,6 @@ describe('App', () => {
     expect(header).not.toBeNull();
     expect(header?.nextElementSibling?.tagName).toBe('MAIN');
     expect(header?.textContent).toContain('Quotes Explorer');
+    expect(compiled.querySelector('main ~ app-toast-region .toast-region')).not.toBeNull();
   });
 });

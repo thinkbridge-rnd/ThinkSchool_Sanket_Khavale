@@ -64,7 +64,7 @@ describe('QuoteCard', () => {
     const link = el.querySelector<HTMLAnchorElement>('a.quote-card__login');
     expect(link?.textContent?.trim()).toBe('Login to Like');
     expect(link?.querySelector('svg')?.getAttribute('aria-hidden')).toBe('true');
-    expect(link?.getAttribute('href')).toBe('/login');
+    expect(link?.getAttribute('href')).toBe('/login?returnUrl=%2F');
     expect(likeButton()).toBeNull();
     expect(emitted).toEqual([]);
   });
@@ -111,30 +111,23 @@ describe('QuoteCard', () => {
     expect(likeButton()?.textContent?.trim()).toBe('Unliking…');
   });
 
-  it('"View details" emits the quote id; a selected card is marked and says so', async () => {
-    const details: number[] = [];
-    fixture.componentInstance.viewDetails.subscribe((id) => details.push(id));
-    const detailsButton = () => el.querySelector<HTMLButtonElement>('button.quote-card__details')!;
+  it('"View details" links to /quotes/{id} of this quote and says which quote', async () => {
+    const detailsLink = () => el.querySelector<HTMLAnchorElement>('a.quote-card__details')!;
 
     await render({ canLike: false });
-    expect(detailsButton().textContent?.trim()).toBe('View details');
-    expect(detailsButton().getAttribute('aria-label')).toBe(`View details of the quote by ${INPUT_QUOTE.author}`);
-    expect(el.querySelector('.quote-card--selected')).toBeNull();
-    detailsButton().click();
-    expect(details).toEqual([42]);
-    expect(emitted).toEqual([]); // not a like
+    expect(detailsLink().textContent?.trim()).toBe('View details');
+    expect(detailsLink().getAttribute('aria-label')).toBe(`View details of the quote by ${INPUT_QUOTE.author}`);
+    expect(detailsLink().getAttribute('href')).toBe('/quotes/42');
 
-    fixture.componentRef.setInput('selected', true);
-    await fixture.whenStable();
-    expect(el.querySelector('.quote-card--selected')?.getAttribute('aria-current')).toBe('true');
-    expect(detailsButton().textContent?.trim()).toBe('Showing details');
+    await render({ canLike: true, quote: { ...INPUT_QUOTE, id: 7 } });
+    expect(detailsLink().getAttribute('href')).toBe('/quotes/7');
+    expect(emitted).toEqual([]); // not a like
   });
 
   it('feedback: errors use role="alert", other messages role="status", each with its own style', async () => {
     const cases: [LikeFeedback['kind'], string, string][] = [
       ['error', 'alert--error', 'alert'],
       ['warning', 'alert--warning', 'status'],
-      ['success', 'alert--success', 'status'],
       ['login-required', 'alert--info', 'status'],
     ];
     for (const [kind, cssClass, role] of cases) {

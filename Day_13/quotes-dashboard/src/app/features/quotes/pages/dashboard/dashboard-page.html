@@ -17,7 +17,7 @@
     <div class="alert alert--warning" role="status">{{ message }}</div>
   }
 
-  <app-summary-cards [summary]="summary()" />
+  <app-summary-cards [summary]="summary()" [loading]="summaryLoading()" />
 
   <app-quote-toolbar
     [query]="store.searchQuery()"
@@ -42,15 +42,14 @@
       [quotes]="store.filteredQuotes()"
       [searchQuery]="store.searchQuery()"
       [page]="store.page()"
+      [pageSize]="store.pageSize()"
       [canLike]="store.canLike()"
       [likePendingIds]="store.likePendingIds()"
       [likeFeedback]="store.likeFeedback()"
-      [selectedId]="detail.selectedId()"
       (retry)="store.reload()"
       (clearSearch)="store.clearSearch()"
       (firstPage)="firstPage()"
-      (toggleLike)="toggleLike($event)"
-      (viewDetails)="detail.select($event)"
+      (toggleLike)="store.toggleLike($event)"
     />
 
     <!-- totalPages is 0 until the API has reported totalCount (first load, or it failed). -->
@@ -67,14 +66,4 @@
       />
     }
   </section>
-
-  <!-- Modal: opens while a quote is selected; Close, Escape and the backdrop all clear the selection. -->
-  <app-quote-detail
-    [status]="detail.status()"
-    [quote]="detail.quote()"
-    [error]="detail.error()"
-    [canLike]="store.canLike()"
-    (retry)="detail.reload()"
-    (dismiss)="detail.clearSelection()"
-  />
 </div>

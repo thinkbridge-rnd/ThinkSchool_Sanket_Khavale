@@ -1,0 +1,139 @@
+// The dashboard skeleton in index.html: on screen from the first paint until Angular
+// has rendered a page (scripts, session restore and the lazy page all take time).
+// Sizes follow dashboard-page, app-header, stat-card, quote-toolbar and quote-list.
+.boot {
+  // No box of its own: when the real header takes over from .boot__header, the rest stays
+  // where it is, but a box here would move down and count as a layout shift.
+  display: contents;
+
+  &[hidden] {
+    display: none;
+  }
+}
+
+// Angular inserts a component's static elements first and fills them in a moment
+// later. Until they are filled, keep the placeholder and hide the half-empty original.
+app-header:has(.app-header__account:empty),
+app-dashboard-page:has(app-quote-list:empty) {
+  display: none;
+}
+
+// The real header is ready.
+app-root:has(.app-header__account:not(:empty)) ~ .boot .boot__header {
+  display: none;
+}
+
+// The router has rendered a page after its outlet: the skeleton is done.
+app-root:has(router-outlet + *):not(:has(app-quote-list:empty)) ~ .boot {
+  display: none;
+}
+
+.boot__header {
+  height: 67px;
+  background: var(--color-surface);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.boot__page {
+  display: grid;
+  gap: var(--space-6);
+  max-width: var(--content-max-width);
+  margin: 0 auto;
+  padding: var(--space-10) var(--space-4) var(--space-12);
+}
+
+.boot__line {
+  width: 60%;
+  height: 0.9rem;
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-muted);
+}
+
+.boot__hero {
+  display: grid;
+  align-content: space-between;
+  height: calc(var(--font-size-hero) * 1.15 + var(--space-3) + 1.75rem);
+
+  .boot__line:first-child {
+    width: min(100%, 34rem);
+    height: calc(var(--font-size-hero) * 0.9);
+  }
+}
+
+.boot__box {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+
+.boot__stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-4);
+
+  .boot__box {
+    height: 6.95rem;
+  }
+}
+
+.boot__toolbar {
+  height: 8.8rem;
+  border-radius: var(--radius-lg);
+}
+
+.boot__heading {
+  width: 6rem;
+  height: 2.6rem;
+}
+
+.boot__cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr));
+  gap: var(--space-5);
+
+  .boot__box {
+    display: grid;
+    align-content: start;
+    gap: var(--space-3);
+    min-height: 15rem;
+    padding: var(--space-8) var(--space-6) var(--space-5);
+    border-radius: var(--radius-lg);
+  }
+
+  .boot__line:first-child {
+    width: 95%;
+  }
+}
+
+@media (max-width: 860px) {
+  .boot__stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-3);
+
+    .boot__box {
+      height: 9.35rem;
+    }
+  }
+}
+
+@media (max-width: 760px) {
+  .boot__toolbar {
+    height: 15.3rem;
+  }
+}
+
+// The header has two rows here, and the hero text wraps.
+@media (max-width: 640px) {
+  .boot__header {
+    height: 113px;
+  }
+
+  .boot__hero {
+    height: 8.75rem;
+  }
+
+  .boot__page {
+    gap: var(--space-5);
+    padding-top: var(--space-6);
+  }
+}

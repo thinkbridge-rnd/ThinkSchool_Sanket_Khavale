@@ -5,9 +5,38 @@
   <title>Quotes Explorer</title>
   <base href="/">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Browse, search and like short quotes by well-known authors in Quotes Explorer.">
+  <!-- Same origin as apiBaseUrl in src/environments/environment.ts. crossorigin matches the API calls (no cookies). -->
+  <link rel="preconnect" href="https://func-quotes-bff.azurewebsites.net" crossorigin>
   <link rel="icon" type="image/x-icon" href="favicon.ico">
 </head>
 <body>
   <app-root></app-root>
+
+  <!-- Dashboard skeleton until Angular has rendered a page; see src/styles/_boot.scss. -->
+  <div id="boot" class="boot" hidden>
+    <p class="visually-hidden" role="status">Loading quotes…</p>
+    <div class="boot__header" aria-hidden="true"></div>
+    <div class="boot__page" aria-hidden="true">
+      <div class="boot__hero"><div class="boot__line"></div><div class="boot__line"></div></div>
+      <div class="boot__stats">
+        <div class="boot__box"></div><div class="boot__box"></div><div class="boot__box"></div><div class="boot__box"></div>
+      </div>
+      <div class="boot__box boot__toolbar"></div>
+      <div class="boot__line boot__heading"></div>
+      <div class="boot__cards">
+        <div class="boot__box"><div class="boot__line"></div><div class="boot__line"></div></div>
+        <div class="boot__box"><div class="boot__line"></div><div class="boot__line"></div></div>
+        <div class="boot__box"><div class="boot__line"></div><div class="boot__line"></div></div>
+        <div class="boot__box"><div class="boot__line"></div><div class="boot__line"></div></div>
+        <div class="boot__box"><div class="boot__line"></div><div class="boot__line"></div></div>
+        <div class="boot__box"><div class="boot__line"></div><div class="boot__line"></div></div>
+      </div>
+    </div>
+  </div>
+  <script>
+    // Only the dashboard looks like this; every other address keeps its plain start.
+    if (location.pathname === '/') document.getElementById('boot').hidden = false;
+  </script>
 </body>
 </html>
