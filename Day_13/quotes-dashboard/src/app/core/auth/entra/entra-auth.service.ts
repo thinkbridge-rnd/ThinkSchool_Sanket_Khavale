@@ -1,17 +1,12 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { MsalBroadcastService, MsalService } from '@azure/msal-angular';
-import {
-  AccountInfo,
-  InteractionRequiredAuthError,
-  InteractionStatus,
-  PopupRequest,
-  SilentRequest,
-} from '@azure/msal-browser';
+import type { MsalService } from '@azure/msal-angular';
+import type { AccountInfo, InteractionStatus, PopupRequest, SilentRequest } from '@azure/msal-browser';
 import { firstValueFrom, of } from 'rxjs';
 
 import { ENTRA_CONFIG, entraConfigProblems } from './entra.config';
-import { EntraAuthError, toEntraAuthError } from './entra-errors';
+import { EntraAuthError } from './entra-errors';
+import { ENTRA_MSAL } from './entra-msal';
 
 /**
  *  not-configured - placeholders in entra.config.ts; MSAL is not created at all
@@ -55,9 +50,9 @@ export interface EntraTokenOptions {
 @Injectable({ providedIn: 'root' })
 export class EntraAuthService {
   private readonly config = inject(ENTRA_CONFIG);
-  /** Null when Entra is not configured (provideEntraAuth does not register MSAL). */
-  private readonly msal = inject(MsalService, { optional: true });
-  private readonly broadcast = inject(MsalBroadcastService, { optional: true });
+  /** Null when Entra is not configured (MSAL is then not even downloaded). */
+  private readonly entraMsal = inject(ENTRA_MSAL, { optional: true });
+  private readonly msal = this.entraMsal?.service ?? null;
 
   // --- state ------------------------------------------------------------------
   private readonly _status = signal<EntraStatus>(this.msal ? 'initializing' : 'not-configured');
@@ -66,9 +61,10 @@ export class EntraAuthService {
   private readonly _error = signal<string | null>(null);
 
   /** MSAL's own interaction status (login/acquireToken/logout popups), as a signal. */
-  private readonly msalInteraction = toSignal(this.broadcast?.inProgress$ ?? of(InteractionStatus.None), {
-    initialValue: InteractionStatus.Startup,
-  });
+  private readonly msalInteraction = toSignal<InteractionStatus, InteractionStatus>(
+    this.entraMsal?.broadcast.inProgress$ ?? of('none'),
+    { initialValue: 'startup' },
+  );
 
   /** The one interactive token popup in flight (single flight, like the internal refresh). */
   private popupInFlight: Promise<string> | null = null;
@@ -90,7 +86,7 @@ export class EntraAuthService {
   readonly busy = computed(
     () =>
       this._status() === 'initializing' ||
-      (this._status() === 'ready' && this.msalInteraction() !== InteractionStatus.None),
+      (this._status() === 'ready' && this.msalInteraction() !== 'none'),
   );
 
   // --- lifecycle ------------------------------------------------------------------
@@ -112,7 +108,7 @@ export class EntraAuthService {
       this._status.set('ready');
     } catch (error: unknown) {
       this._status.set('unavailable');
-      this._error.set(toEntraAuthError(error).message);
+      this._error.set(this.toEntraAuthError(error).message);
     }
   }
 
@@ -133,7 +129,7 @@ export class EntraAuthService {
       this._account.set(result.account);
       this._interactionRequired.set(false);
     } catch (error: unknown) {
-      const entraError = toEntraAuthError(error);
+      const entraError = this.toEntraAuthError(error);
       this._error.set(entraError.message);
       throw entraError;
     }
@@ -163,14 +159,14 @@ export class EntraAuthService {
       this._interactionRequired.set(false);
       return result.accessToken;
     } catch (error: unknown) {
-      if (error instanceof InteractionRequiredAuthError) {
+      if (this.entraMsal?.isInteractionRequired(error)) {
         if (options.allowPopup) {
           return this.acquireTokenWithPopup(account);
         }
         this._interactionRequired.set(true);
         return null;
       }
-      this._error.set(toEntraAuthError(error).message);
+      this._error.set(this.toEntraAuthError(error).message);
       return null;
     }
   }
@@ -208,7 +204,7 @@ export class EntraAuthService {
     } catch (error: unknown) {
       // Make sure MSAL forgets the account locally even if the popup never opened.
       await this.msal.instance.clearCache({ account }).catch(() => undefined);
-      return { kind: 'microsoft-sign-out-incomplete', message: toEntraAuthError(error).message };
+      return { kind: 'microsoft-sign-out-incomplete', message: this.toEntraAuthError(error).message };
     } finally {
       this.msal.instance.setActiveAccount(null);
     }
@@ -232,7 +228,7 @@ export class EntraAuthService {
           return result.accessToken;
         },
         (error: unknown) => {
-          const entraError = toEntraAuthError(error);
+          const entraError = this.toEntraAuthError(error);
           this._error.set(entraError.message);
           throw entraError;
         },
@@ -260,6 +256,13 @@ export class EntraAuthService {
       return accounts[0];
     }
     return null;
+  }
+
+  /** Only reached after an MSAL call failed, so MSAL is present; the fallback is for the types. */
+  private toEntraAuthError(error: unknown): EntraAuthError {
+    return (
+      this.entraMsal?.toEntraAuthError(error) ?? new EntraAuthError('failed', 'Microsoft sign-in failed.')
+    );
   }
 
   private requireMsal(): MsalService {

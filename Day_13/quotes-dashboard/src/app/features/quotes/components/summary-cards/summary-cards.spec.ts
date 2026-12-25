@@ -76,6 +76,24 @@ describe('SummaryCards', () => {
     ]);
   });
 
+  it('empty server: says so instead of "Page 1 of 0"', async () => {
+    const empty = { totalOnServer: 0, loadedOnPage: 0, showing: 0, likesOnPage: 0, page: 1, totalPages: 0 };
+    fixture.componentRef.setInput('summary', empty);
+    await fixture.whenStable();
+
+    expect(values()[1].hint).toBe('No quotes on the server');
+    expect(el.textContent).not.toContain('of 0');
+  });
+
+  it('no data yet: the page hint keeps its line, so the card does not grow later', async () => {
+    fixture.componentRef.setInput('summary', null);
+    fixture.componentRef.setInput('loading', true);
+    await fixture.whenStable();
+
+    expect(el.querySelectorAll('.stat-card__hint')).toHaveLength(4);
+    expect(values()[1].hint).toBe('');
+  });
+
   it('a real 0 is shown as 0', async () => {
     fixture.componentRef.setInput('summary', { ...INPUT, showing: 0, likesOnPage: 0 });
     await fixture.whenStable();

@@ -16,10 +16,13 @@ export interface QuoteSummary {
   totalPages: number;
 }
 
+/** A blank line (no-break space), so the cards do not grow when the page number arrives. */
+const NO_HINT_YET = '\u00a0';
+
 /**
  * Four summary cards. The server total and the page counts are kept apart on
  * purpose: 10,000 quotes on the server is not 20 quotes on this page.
- * With no data every card shows a shimmer while loading and a dash after an error, never 0.
+ * With no data every card shows a grey bar while loading and a dash after an error, never 0.
  */
 @Component({
   selector: 'app-summary-cards',
@@ -34,6 +37,11 @@ export class SummaryCards {
 
   protected readonly pageHint = computed(() => {
     const summary = this.summary();
-    return summary ? `Page ${summary.page} of ${summary.totalPages}` : null;
+    if (!summary) {
+      return NO_HINT_YET;
+    }
+    return summary.totalPages > 0
+      ? `Page ${summary.page} of ${summary.totalPages}`
+      : 'No quotes on the server';
   });
 }

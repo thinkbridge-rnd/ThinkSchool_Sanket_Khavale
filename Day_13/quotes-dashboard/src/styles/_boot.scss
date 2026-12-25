@@ -2,6 +2,10 @@
 // has rendered a page (scripts, session restore and the lazy page all take time).
 // Sizes follow dashboard-page, app-header, stat-card, quote-toolbar and quote-list.
 .boot {
+  // No box of its own: when the real header takes over from .boot__header, the rest stays
+  // where it is, but a box here would move down and count as a layout shift.
+  display: contents;
+
   &[hidden] {
     display: none;
   }
