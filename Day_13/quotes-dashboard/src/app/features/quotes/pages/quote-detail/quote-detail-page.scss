@@ -1,0 +1,121 @@
+:host {
+  display: block;
+}
+
+.quote-page {
+  display: grid;
+  gap: var(--space-5);
+  max-width: 44rem;
+  margin: 0 auto;
+  padding: var(--space-10) var(--space-4) var(--space-12);
+}
+
+.quote-page__back {
+  justify-self: start;
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  text-underline-offset: 0.2em;
+}
+
+.quote-page__card {
+  display: grid;
+  gap: var(--space-5);
+  padding: var(--space-6);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-card);
+}
+
+.quote-page__heading {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--font-size-xl);
+  scroll-margin-top: var(--space-4);
+}
+
+.quote-page__body {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.quote-page__text {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--font-size-lg);
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+
+  p {
+    margin: 0;
+  }
+}
+
+.quote-page__author {
+  margin: 0;
+  font-weight: 600;
+  color: var(--color-text-muted);
+  overflow-wrap: anywhere;
+
+  &::before {
+    content: '— ';
+  }
+}
+
+.quote-page__facts {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--color-border);
+  font-size: var(--font-size-sm);
+
+  div {
+    display: flex;
+    justify-content: space-between;
+    gap: var(--space-3);
+  }
+
+  dt {
+    color: var(--color-text-muted);
+  }
+
+  dd {
+    margin: 0;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+// Static placeholders (no animation), like the quote list skeletons.
+.quote-page__skeleton {
+  display: grid;
+  gap: var(--space-3);
+  min-height: 8rem;
+}
+
+.skeleton-line {
+  display: block;
+  width: 80%;
+  height: 0.9rem;
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-muted);
+}
+
+.skeleton-line--wide {
+  width: 95%;
+}
+
+.skeleton-line--short {
+  width: 40%;
+}
+
+@media (max-width: 640px) {
+  .quote-page {
+    padding-top: var(--space-6);
+  }
+
+  .quote-page__card {
+    padding: var(--space-4);
+  }
+}

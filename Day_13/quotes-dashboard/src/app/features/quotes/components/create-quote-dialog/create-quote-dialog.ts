@@ -1,7 +1,6 @@
 import {
   ChangeDetectionStrategy,
   Component,
-  DestroyRef,
   ElementRef,
   inject,
   input,
@@ -12,24 +11,21 @@ import {
 import { NgTemplateOutlet } from '@angular/common';
 import { RouterLink } from '@angular/router';
 
+import { ToastService } from '../../../../core/layout/toast/toast.service';
 import { QuoteResponse } from '../../../../core/models/quote.models';
 import { CreateQuoteForm } from '../create-quote-form/create-quote-form';
 
-/** How long the success toast stays on screen. */
-export const TOAST_DURATION_MS = 5000;
-
 /**
- * The "Create Quote" button, its popup and the success toast.
+ * The "Create Quote" button and its popup.
  *
- * - Signed out: a "Login to Create Quote" button that goes to /login.
+ * - Signed out: a "Login to Create Quote" button that goes to /login and back to the dashboard.
  * - Signed in: the button opens a native modal <dialog> (showModal gives the
  *   centred top layer, the inert page behind it and the focus trap). It holds
  *   the existing CreateQuoteForm, which stays alive while the dialog is closed,
  *   so typed values survive closing and reopening.
  * - Close button, Escape and a backdrop click close it, but never while the POST runs.
  * - Focus: into the Author field on open, back to the Create Quote button on close.
- * - Success: the dialog closes, a bottom-right toast says so (polite live region)
- *   and disappears after TOAST_DURATION_MS; `created` lets the dashboard reload.
+ * - Success: the dialog closes, a toast says so; `created` lets the dashboard reload.
  */
 @Component({
   selector: 'app-create-quote-dialog',
@@ -45,17 +41,11 @@ export class CreateQuoteDialog {
   readonly created = output<QuoteResponse>();
 
   protected readonly isOpen = signal(false);
-  protected readonly toastMessage = signal<string | null>(null);
 
   private readonly dialog = viewChild<ElementRef<HTMLDialogElement>>('dialog');
   private readonly trigger = viewChild<ElementRef<HTMLButtonElement>>('trigger');
   private readonly form = viewChild(CreateQuoteForm);
-
-  private toastTimer: ReturnType<typeof setTimeout> | undefined;
-
-  constructor() {
-    inject(DestroyRef).onDestroy(() => clearTimeout(this.toastTimer));
-  }
+  private readonly toast = inject(ToastService);
 
   /** The POST is running: the dialog must stay open. */
   protected busy(): boolean {
@@ -123,13 +113,8 @@ export class CreateQuoteDialog {
 
   protected onCreated(quote: QuoteResponse): void {
     this.closeDialog();
-    this.showToast('Quote created successfully!');
+    this.toast.showSuccess('Quote created successfully!');
     this.created.emit(quote);
-  }
-
-  protected dismissToast(): void {
-    clearTimeout(this.toastTimer);
-    this.toastMessage.set(null);
   }
 
   private closeDialog(): void {
@@ -139,11 +124,5 @@ export class CreateQuoteDialog {
       dialog.close();
     }
     this.trigger()?.nativeElement.focus();
-  }
-
-  private showToast(message: string): void {
-    clearTimeout(this.toastTimer);
-    this.toastMessage.set(message);
-    this.toastTimer = setTimeout(() => this.toastMessage.set(null), TOAST_DURATION_MS);
   }
 }

@@ -3,30 +3,27 @@ import { RouterLink } from '@angular/router';
 
 import { AuthService } from '../../../../core/auth/auth.service';
 import { CreateQuoteDialog } from '../../components/create-quote-dialog/create-quote-dialog';
-import { QuoteDetail } from '../../components/quote-detail/quote-detail';
 import { QuoteList } from '../../components/quote-list/quote-list';
 import { QuotePagination } from '../../components/quote-pagination/quote-pagination';
 import { QuoteToolbar } from '../../components/quote-toolbar/quote-toolbar';
 import { QuoteSummary, SummaryCards } from '../../components/summary-cards/summary-cards';
-import { QuoteDetailStore } from '../../state/quote-detail.store';
 import { QuotesStore } from '../../state/quotes.store';
 
 /**
  * The dashboard at `/`. It owns no data: QuotesStore holds the quotes, search,
- * filter, page and like state; QuoteDetailStore holds the selected quote's
- * detail; AuthService holds who is signed in. This page wires them to
- * presentational components and derives the summary.
+ * filter, page and like state; AuthService holds who is signed in. This page
+ * wires them to presentational components and derives the summary. Quote details
+ * are a page of their own, at `/quotes/:id`.
  */
 @Component({
   selector: 'app-dashboard-page',
-  imports: [RouterLink, SummaryCards, QuoteToolbar, CreateQuoteDialog, QuoteList, QuotePagination, QuoteDetail],
+  imports: [RouterLink, SummaryCards, QuoteToolbar, CreateQuoteDialog, QuoteList, QuotePagination],
   templateUrl: './dashboard-page.html',
   styleUrl: './dashboard-page.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class DashboardPage {
   protected readonly store = inject(QuotesStore);
-  protected readonly detail = inject(QuoteDetailStore);
   private readonly auth = inject(AuthService);
 
   protected readonly isAuthenticated = this.auth.isAuthenticated;
@@ -38,7 +35,7 @@ export class DashboardPage {
 
   /**
    * Summary numbers exist only once a page has loaded. While loading or after an
-   * error the response is gone, so the cards show a dash instead of a false 0.
+   * error the response is gone, so the cards show a shimmer or a dash, not a false 0.
    */
   protected readonly summary = computed<QuoteSummary | null>(() => {
     const status = this.store.status();
@@ -55,6 +52,12 @@ export class DashboardPage {
     };
   });
 
+  /** 'idle' is the moment before the first request starts. */
+  protected readonly summaryLoading = computed(() => {
+    const status = this.store.status();
+    return status === 'idle' || status === 'loading';
+  });
+
   protected previousPage(): void {
     this.store.previousPage();
     this.focusResults();
@@ -68,20 +71,6 @@ export class DashboardPage {
   protected firstPage(): void {
     this.store.goToPage(1);
     this.focusResults();
-  }
-
-  /**
-   * Likes run through QuotesStore as before. If the liked quote is open in the
-   * detail modal, the modal re-reads it from GET /api/quotes/{id} so its like
-   * count and state come from the server too. 'warning' means the like was saved
-   * but like-status failed, so the server state changed in that case as well.
-   */
-  protected async toggleLike(quoteId: number): Promise<void> {
-    await this.store.toggleLike(quoteId);
-    const outcome = this.store.likeFeedback().get(quoteId)?.kind;
-    if (this.detail.selectedId() === quoteId && (outcome === 'success' || outcome === 'warning')) {
-      this.detail.reload();
-    }
   }
 
   /**

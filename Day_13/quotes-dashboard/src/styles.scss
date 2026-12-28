@@ -1,6 +1,7 @@
 @use 'styles/tokens';
 @use 'styles/forms';
 @use 'styles/auth';
+@use 'styles/boot';
 
 *,
 *::before,
@@ -27,6 +28,20 @@ a {
 
 .muted {
   color: var(--color-text-muted);
+}
+
+// Page changes (withViewTransitions in app.config.ts): a short cross-fade.
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 180ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
 }
 
 // Hidden on screen, still read by screen readers.

@@ -32,7 +32,26 @@ describe('SummaryCards', () => {
     el = fixture.nativeElement as HTMLElement;
   });
 
-  it('no data yet: every card shows a dash ("Not loaded yet"), never 0', async () => {
+  it('loading: every card shows a decorative shimmer and "Loading"; it ends with data or an error', async () => {
+    const shimmers = () => el.querySelectorAll('.stat-card__shimmer[aria-hidden="true"]').length;
+    fixture.componentRef.setInput('summary', null);
+    fixture.componentRef.setInput('loading', true);
+    await fixture.whenStable();
+    expect(shimmers()).toBe(4);
+    expect(values().map((card) => card.value)).toEqual(['Loading', 'Loading', 'Loading', 'Loading']);
+
+    fixture.componentRef.setInput('loading', false); // failed: still no data
+    await fixture.whenStable();
+    expect(shimmers()).toBe(0);
+    expect(values()[0].value).toContain('Not loaded yet');
+
+    fixture.componentRef.setInput('summary', INPUT);
+    await fixture.whenStable();
+    expect(shimmers()).toBe(0);
+    expect(values()[0].value).toBe('12,345');
+  });
+
+  it('no data and not loading: every card shows a dash ("Not loaded yet"), never 0', async () => {
     fixture.componentRef.setInput('summary', null);
     await fixture.whenStable();
 
@@ -55,6 +74,24 @@ describe('SummaryCards', () => {
       { label: 'Showing', value: '3', hint: 'After search and filter' },
       { label: 'Likes on this page', value: '7', hint: 'Across the loaded quotes' },
     ]);
+  });
+
+  it('empty server: says so instead of "Page 1 of 0"', async () => {
+    const empty = { totalOnServer: 0, loadedOnPage: 0, showing: 0, likesOnPage: 0, page: 1, totalPages: 0 };
+    fixture.componentRef.setInput('summary', empty);
+    await fixture.whenStable();
+
+    expect(values()[1].hint).toBe('No quotes on the server');
+    expect(el.textContent).not.toContain('of 0');
+  });
+
+  it('no data yet: the page hint keeps its line, so the card does not grow later', async () => {
+    fixture.componentRef.setInput('summary', null);
+    fixture.componentRef.setInput('loading', true);
+    await fixture.whenStable();
+
+    expect(el.querySelectorAll('.stat-card__hint')).toHaveLength(4);
+    expect(values()[1].hint).toBe('');
   });
 
   it('a real 0 is shown as 0', async () => {

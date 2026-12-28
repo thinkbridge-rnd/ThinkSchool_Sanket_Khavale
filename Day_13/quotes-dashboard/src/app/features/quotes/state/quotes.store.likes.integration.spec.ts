@@ -32,6 +32,7 @@ import { AuthService } from '../../../core/auth/auth.service';
 import { RefreshTokenStorage } from '../../../core/auth/refresh-token-storage';
 import { authInterceptor } from '../../../core/interceptors/auth.interceptor';
 import { QuoteLikesApiService } from '../services/quote-likes-api.service';
+import { ToastService } from '../../../core/layout/toast/toast.service';
 import { QuotesStore } from './quotes.store';
 
 const BACKEND = 'http://localhost:5029';
@@ -176,10 +177,10 @@ describe('QuotesStore likes (integration, real backend)', () => {
     expect(after1.isLikedByCurrentUser).toBe(server1.isLikedByCurrentUser);
     expect(after1.likeCount).toBe(before.likeCount + (before.isLikedByCurrentUser ? -1 : 1));
     expect(store.totalLikesOnPage()).toBe(likesOnPageBefore + (before.isLikedByCurrentUser ? -1 : 1));
-    expect(store.likeFeedback().get(before.id)).toEqual({
-      kind: 'success',
-      message: before.isLikedByCurrentUser ? 'Like removed successfully.' : 'Quote liked successfully.',
-    });
+    expect(store.likeFeedback().has(before.id)).toBe(false); // success is a toast, not a card message
+    expect(TestBed.inject(ToastService).toasts().at(-1)?.text).toBe(
+      before.isLikedByCurrentUser ? 'Like removed successfully.' : 'Quote liked successfully.',
+    );
 
     // 2nd toggle restores the original state
     await store.toggleLike(before.id);

@@ -50,26 +50,8 @@
     </section>
   </dialog>
 } @else {
-  <a class="btn btn--primary create-quote-trigger" routerLink="/login">
+  <a class="btn btn--primary create-quote-trigger" routerLink="/login" [queryParams]="{ returnUrl: '/' }">
     <ng-container [ngTemplateOutlet]="penIcon" />
     Login to Create Quote
   </a>
 }
-
-<!-- Bottom-right toast. The region is always present so its new content is announced. -->
-<div class="toast-region" role="status" aria-live="polite">
-  @if (toastMessage(); as message) {
-    <div class="toast">
-      <svg class="toast__icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-        <circle cx="12" cy="12" r="10" />
-        <path d="M7.5 12.5l3 3 6-6.5" />
-      </svg>
-      <p class="toast__message">{{ message }}</p>
-      <button type="button" class="toast__dismiss" aria-label="Dismiss notification" (click)="dismissToast()">
-        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-          <path d="M6 6l12 12M18 6L6 18" />
-        </svg>
-      </button>
-    </div>
-  }
-</div>

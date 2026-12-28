@@ -1,8 +1,10 @@
+import { mergeApplicationConfig } from '@angular/core';
 import { bootstrapApplication } from '@angular/platform-browser';
 
 import { App } from './app/app';
 import { appConfig } from './app/app.config';
 import { ENTRA_REDIRECT_PATH } from './app/core/auth/entra/entra.config';
+import { loadEntraProviders } from './app/core/auth/entra/load-entra-providers';
 
 if (window.location.pathname === ENTRA_REDIRECT_PATH) {
   // This window is a Microsoft sign-in/sign-out popup that has just returned.
@@ -16,5 +18,7 @@ if (window.location.pathname === ENTRA_REDIRECT_PATH) {
       document.body.textContent = 'Microsoft sign-in could not be completed. You can close this window.';
     });
 } else {
-  bootstrapApplication(App, appConfig).catch((err) => console.error(err));
+  loadEntraProviders()
+    .then((providers) => bootstrapApplication(App, mergeApplicationConfig(appConfig, { providers })))
+    .catch((err) => console.error(err));
 }

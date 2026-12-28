@@ -5,8 +5,8 @@ import { StateMessage } from '../../../../shared/components/state-message/state-
 import { LikeFeedback, QuotesLoadStatus } from '../../state/quotes.store';
 import { QuoteCard } from '../quote-card/quote-card';
 
-/** Placeholder cards shown while a page loads. */
-const SKELETON_COUNT = 6;
+/** Placeholder cards shown while a page loads: as many as the page will hold, up to this many. */
+const MAX_SKELETONS = 20;
 
 /**
  * The quote area of the dashboard, one @switch over the request status:
@@ -27,19 +27,19 @@ export class QuoteList {
   readonly quotes = input.required<readonly QuoteResponse[]>();
   readonly searchQuery = input('');
   readonly page = input.required<number>();
+  readonly pageSize = input.required<number>();
   readonly canLike = input.required<boolean>();
   readonly likePendingIds = input.required<ReadonlySet<number>>();
   readonly likeFeedback = input.required<ReadonlyMap<number, LikeFeedback>>();
-  /** Id of the quote open in the detail panel (it may not be on this page). */
-  readonly selectedId = input<number | null>(null);
 
   readonly retry = output<void>();
   readonly clearSearch = output<void>();
   readonly firstPage = output<void>();
   readonly toggleLike = output<number>();
-  readonly viewDetails = output<number>();
 
-  protected readonly skeletons = Array.from({ length: SKELETON_COUNT }, (_, index) => index);
+  protected readonly skeletons = computed(() =>
+    Array.from({ length: Math.min(this.pageSize(), MAX_SKELETONS) }, (_, index) => index),
+  );
 
   protected readonly noMatchTitle = computed(() => `No quotes match “${this.searchQuery().trim()}”`);
 }

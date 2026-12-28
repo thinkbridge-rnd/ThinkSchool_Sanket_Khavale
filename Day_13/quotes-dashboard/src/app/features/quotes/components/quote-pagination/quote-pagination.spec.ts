@@ -12,12 +12,14 @@ describe('QuotePagination', () => {
   const next = () => el.querySelector<HTMLButtonElement>('.pagination__next')!;
   const status = () => el.querySelector('.pagination__status')?.textContent?.replace(/\s+/g, ' ').trim();
 
-  async function render(page: number, totalPages: number): Promise<void> {
+  const sizeSelect = () => el.querySelector<HTMLElement>('#page-size')!;
+
+  async function render(page: number, totalPages: number, pageSize = 20): Promise<void> {
     fixture.componentRef.setInput('page', page);
     fixture.componentRef.setInput('totalPages', totalPages);
     fixture.componentRef.setInput('hasPrevious', page > 1);
     fixture.componentRef.setInput('hasNext', page < totalPages);
-    fixture.componentRef.setInput('pageSize', 20);
+    fixture.componentRef.setInput('pageSize', pageSize);
     await fixture.whenStable();
   }
 
@@ -55,5 +57,21 @@ describe('QuotePagination', () => {
     expect(previous().disabled).toBe(true);
     expect(next().disabled).toBe(true);
     expect(status()).toBe('Page 1 of 1');
+  });
+
+  it('page size: shows the current size; choosing another emits it, and nothing else', async () => {
+    const sizes: number[] = [];
+    fixture.componentInstance.pageSizeChange.subscribe((size) => sizes.push(size));
+    await render(2, 5);
+    expect(sizeSelect().textContent?.trim()).toBe('20');
+
+    sizeSelect().click();
+    await fixture.whenStable();
+    el.querySelector<HTMLElement>('#page-size-option-100')!.click();
+    expect(sizes).toEqual([100]);
+    expect(events).toEqual([]);
+
+    await render(1, 2, 50);
+    expect(sizeSelect().textContent?.trim()).toBe('50');
   });
 });

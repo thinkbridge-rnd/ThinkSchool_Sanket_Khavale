@@ -71,8 +71,13 @@ describe('toApiError', () => {
     expect(toApiError(failed(502, 'Bad gateway'))).toMatchObject({
       status: 502,
       title: null,
-      message: 'The Quotes API is unavailable or failed (HTTP 502).',
+      message: 'The quotes service has a problem at the moment. Try again in a few minutes (HTTP 502).',
     });
+  });
+
+  it('friendlier wording keeps the original title for diagnosis', () => {
+    const title = 'The quotes service is misconfigured.';
+    expect(toApiError(failed(502, { title, status: 502 }))).toMatchObject({ status: 502, title });
   });
 
   it('an error that is not from HttpClient: null status', () => {
@@ -107,6 +112,22 @@ describe('describeApiError', () => {
       '409 with a backend message',
       failed(409, { title: 'Conflict', message: 'Email is already registered.' }),
       'Email is already registered.',
+    ],
+    [
+      '401 with a technical title',
+      failed(401, { title: 'Unauthorized', status: 401 }),
+      'This request was not accepted. Log in and try again (HTTP 401).',
+    ],
+    ['403 without a body', failed(403), 'You do not have permission to do this (HTTP 403).'],
+    [
+      '403 with a backend message',
+      failed(403, { title: 'Forbidden', message: 'Account is locked.' }),
+      'Account is locked.',
+    ],
+    [
+      '502 from the Azure Function',
+      failed(502, { title: 'The quotes service is misconfigured.', status: 502 }),
+      'The quotes service has a problem at the moment. Try again in a few minutes (HTTP 502).',
     ],
     ['404 with a title', failed(404, { title: 'Not Found', status: 404 }), 'Not Found'],
     ['4xx without a body', failed(429), 'Request failed (HTTP 429).'],

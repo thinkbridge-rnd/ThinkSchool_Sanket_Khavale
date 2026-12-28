@@ -1,0 +1,11 @@
+{
+  "version": "2.0",
+  "logging": {
+    "logLevel": {
+      "default": "Information",
+      "System.Net.Http.HttpClient": "Warning",
+      "Azure.Core": "Warning",
+      "Azure.Identity": "Warning"
+    }
+  }
+}

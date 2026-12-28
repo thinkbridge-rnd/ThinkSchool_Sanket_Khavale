@@ -1,10 +1,12 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 
 import { AuthService, LogoutResult } from '../../../../core/auth/auth.service';
 import { EntraAuthService } from '../../../../core/auth/entra/entra-auth.service';
+import { ToastService } from '../../../../core/layout/toast/toast.service';
 import { loginErrorMessage, microsoftErrorMessage } from '../../auth-error-messages';
+import { safeReturnUrl } from '../../return-url';
 
 /** What the page shows; drives the template's @switch. */
 type LoginView = 'restoring' | 'signed-in' | 'form';
@@ -29,6 +31,9 @@ export class LoginPage {
   private readonly auth = inject(AuthService);
   private readonly entra = inject(EntraAuthService);
   private readonly fb = inject(NonNullableFormBuilder);
+  private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
+  private readonly toasts = inject(ToastService);
 
   protected readonly form = this.fb.group({
     email: ['', [Validators.required, Validators.email]],
@@ -69,6 +74,20 @@ export class LoginPage {
     return 'form';
   });
 
+  /**
+   * Email/password session and a safe `returnUrl`: go there. This covers a login just
+   * now, a restored session, and opening this page while already signed in. Otherwise
+   * stay on this page; Microsoft sign-in always stays.
+   */
+  private readonly returnEffect = effect(() => {
+    if (this.auth.authMode() !== 'internal') return;
+    const returnUrl = safeReturnUrl(this.route.snapshot.queryParamMap.get('returnUrl'));
+    if (returnUrl !== null) {
+      // replaceUrl: the browser's Back button should not return to the login page.
+      untracked(() => void this.router.navigateByUrl(returnUrl, { replaceUrl: true }));
+    }
+  });
+
   constructor() {
     const state: unknown = history.state;
     if (isRegisteredState(state)) {
@@ -94,6 +113,7 @@ export class LoginPage {
     const { email, password } = this.form.getRawValue();
     try {
       await this.auth.login(email, password);
+      this.toasts.showSuccess('You have logged in successfully.');
       this.form.controls.password.reset();
       this.notice.set(null);
     } catch (error: unknown) {
@@ -127,8 +147,15 @@ export class LoginPage {
   }
 
   protected async logout(): Promise<void> {
+    if (!this.auth.isAuthenticated()) {
+      return; // second click of a double click
+    }
     this.microsoftError.set(null);
-    this.logoutResult.set(await this.auth.logout());
+    const result = await this.auth.logout();
+    this.logoutResult.set(result);
+    if (result.kind === 'revoked' || result.kind === 'nothing-to-revoke') {
+      this.toasts.showInfo('You have logged out successfully.');
+    }
   }
 }
 

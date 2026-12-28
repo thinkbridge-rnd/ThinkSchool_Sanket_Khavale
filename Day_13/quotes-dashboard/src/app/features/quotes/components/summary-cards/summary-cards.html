@@ -3,21 +3,25 @@
   <app-stat-card
     label="Quotes on server"
     [value]="summary()?.totalOnServer ?? null"
+    [loading]="loading()"
     hint="Total reported by the API"
   />
   <app-stat-card
     label="Loaded on this page"
     [value]="summary()?.loadedOnPage ?? null"
+    [loading]="loading()"
     [hint]="pageHint()"
   />
   <app-stat-card
     label="Showing"
     [value]="summary()?.showing ?? null"
+    [loading]="loading()"
     hint="After search and filter"
   />
   <app-stat-card
     label="Likes on this page"
     [value]="summary()?.likesOnPage ?? null"
+    [loading]="loading()"
     hint="Across the loaded quotes"
   />
 </section>

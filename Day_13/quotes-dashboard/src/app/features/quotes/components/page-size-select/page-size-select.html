@@ -1,0 +1,46 @@
+<span id="page-size-label" class="page-size__label">Quotes per page:</span>
+<div class="page-size__control">
+  <div
+    #trigger
+    id="page-size"
+    class="page-size__trigger"
+    role="combobox"
+    tabindex="0"
+    aria-haspopup="listbox"
+    aria-labelledby="page-size-label"
+    [attr.aria-expanded]="isOpen()"
+    [attr.aria-controls]="isOpen() ? 'page-size-list' : null"
+    [attr.aria-activedescendant]="isOpen() ? 'page-size-option-' + sizes[activeIndex()] : null"
+    (click)="toggle()"
+    (keydown)="onKeydown($event)"
+    (blur)="close()"
+  >
+    {{ pageSize() }}
+  </div>
+
+  @if (isOpen()) {
+    <!-- mousedown is prevented so focus stays on the combobox while an option is clicked. -->
+    <ul
+      #list
+      id="page-size-list"
+      class="page-size__list"
+      role="listbox"
+      aria-labelledby="page-size-label"
+      (mousedown)="$event.preventDefault()"
+    >
+      @for (size of sizes; track size) {
+        <li
+          class="page-size__option"
+          role="option"
+          [id]="'page-size-option-' + size"
+          [class.page-size__option--active]="$index === activeIndex()"
+          [attr.aria-selected]="size === pageSize()"
+          (pointerenter)="activeIndex.set($index)"
+          (click)="choose(size)"
+        >
+          {{ size }}
+        </li>
+      }
+    </ul>
+  }
+</div>

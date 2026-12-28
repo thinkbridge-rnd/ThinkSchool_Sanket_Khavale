@@ -1,13 +1,16 @@
-import { EnvironmentProviders, Provider, makeEnvironmentProviders } from '@angular/core';
+import { EnvironmentProviders, Provider, inject, makeEnvironmentProviders } from '@angular/core';
 import { MSAL_INSTANCE, MsalBroadcastService, MsalService } from '@azure/msal-angular';
 import {
   BrowserCacheLocation,
   IPublicClientApplication,
+  InteractionRequiredAuthError,
   LogLevel,
   PublicClientApplication,
 } from '@azure/msal-browser';
 
 import { ENTRA_CONFIG, ENTRA_CONFIG_VALUES, EntraConfig, isEntraConfigured } from './entra.config';
+import { ENTRA_MSAL, EntraMsal } from './entra-msal';
+import { toEntraAuthError } from './entra-msal-errors';
 
 /**
  * Registers Microsoft Entra sign-in for a standalone, zoneless app.
@@ -16,6 +19,9 @@ import { ENTRA_CONFIG, ENTRA_CONFIG_VALUES, EntraConfig, isEntraConfigured } fro
  * - Registers MSAL (instance, MsalService, MsalBroadcastService) ONLY when the
  *   config is complete. With placeholders, MSAL is never created, nothing talks to
  *   Microsoft, and EntraAuthService reports 'not-configured'.
+ *
+ * Importing this file pulls in the whole MSAL library, so the app loads it through
+ * load-entra-providers.ts.
  *
  * MsalInterceptor and MsalGuard are intentionally not used: the app's own
  * authInterceptor decides which token (internal or Entra) a request gets, so
@@ -29,6 +35,15 @@ export function provideEntraAuth(config: EntraConfig = ENTRA_CONFIG_VALUES): Env
       { provide: MSAL_INSTANCE, useFactory: () => createMsalInstance(config) },
       MsalService,
       MsalBroadcastService,
+      {
+        provide: ENTRA_MSAL,
+        useFactory: (): EntraMsal => ({
+          service: inject(MsalService),
+          broadcast: inject(MsalBroadcastService),
+          toEntraAuthError,
+          isInteractionRequired: (error) => error instanceof InteractionRequiredAuthError,
+        }),
+      },
     );
   }
 

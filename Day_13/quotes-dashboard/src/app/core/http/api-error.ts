@@ -17,6 +17,17 @@ export interface ApiError {
 }
 
 /**
+ * Statuses whose backend title is only a technical word ("Unauthorized", "Forbidden") or
+ * describes the server's setup. The status stays in the text, and the backend's own words
+ * stay in ApiError.title.
+ */
+const STATUS_MESSAGES: Readonly<Record<number, string>> = {
+  401: 'This request was not accepted. Log in and try again (HTTP 401).',
+  403: 'You do not have permission to do this (HTTP 403).',
+  502: 'The quotes service has a problem at the moment. Try again in a few minutes (HTTP 502).',
+};
+
+/**
  * Maps any failed call to an ApiError. Call it where the error is handled: the
  * HttpErrorResponse itself keeps flowing, because auth and feature code check for it.
  *
@@ -44,6 +55,8 @@ export function toApiError(error: unknown): ApiError {
   const validationErrors = isValidationErrors(problem.errors) ? problem.errors : {};
   const validationMessages = Object.values(validationErrors).flat();
 
+  const statusMessage = STATUS_MESSAGES[status];
+
   let message: string;
   if (status === 0) {
     message = 'Cannot reach the server. Check your connection and that the Quotes API is running.';
@@ -51,6 +64,8 @@ export function toApiError(error: unknown): ApiError {
     message = validationMessages.join(' ');
   } else if (typeof problem.message === 'string' && problem.message.length > 0) {
     message = problem.message;
+  } else if (statusMessage) {
+    message = statusMessage;
   } else if (title) {
     message = title;
   } else if (status >= 500) {

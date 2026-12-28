@@ -1,22 +1,19 @@
 <article
   class="quote-card"
   [class.quote-card--liked]="quote().isLikedByCurrentUser"
-  [class.quote-card--selected]="selected()"
-  [attr.aria-current]="selected() ? 'true' : null"
 >
   <span class="quote-card__mark" aria-hidden="true">&ldquo;</span>
   <blockquote class="quote-card__text">
     <p>{{ quote().text }}</p>
   </blockquote>
   <p class="quote-card__author">{{ quote().author }}</p>
-  <button
-    type="button"
+  <a
     class="quote-card__details"
+    [routerLink]="['/quotes', quote().id]"
     [attr.aria-label]="detailsAccessibleName()"
-    (click)="viewDetails.emit(quote().id)"
   >
-    {{ detailsLabel() }}
-  </button>
+    View details
+  </a>
 
   <div class="quote-card__footer">
     <span class="quote-card__count">
@@ -39,7 +36,12 @@
         <span class="quote-card__like-label">{{ buttonLabel() }}</span>
       </button>
     } @else {
-      <a class="quote-card__like quote-card__login" routerLink="/login" [attr.aria-label]="loginAccessibleName()">
+      <a
+        class="quote-card__like quote-card__login"
+        routerLink="/login"
+        [queryParams]="{ returnUrl: '/' }"
+        [attr.aria-label]="loginAccessibleName()"
+      >
         <svg class="quote-card__like-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
           <path [attr.d]="heartPath" />
         </svg>
@@ -51,7 +53,6 @@
   @if (feedback(); as message) {
     <p
       class="alert quote-card__feedback"
-      [class.alert--success]="message.kind === 'success'"
       [class.alert--warning]="message.kind === 'warning'"
       [class.alert--error]="message.kind === 'error'"
       [class.alert--info]="message.kind === 'login-required'"
