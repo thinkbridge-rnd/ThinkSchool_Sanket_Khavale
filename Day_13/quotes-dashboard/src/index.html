@@ -6,8 +6,6 @@
   <base href="/">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="Browse, search and like short quotes by well-known authors in Quotes Explorer.">
-  <!-- Same origin as apiBaseUrl in src/environments/environment.ts. crossorigin matches the API calls (no cookies). -->
-  <link rel="preconnect" href="https://func-quotes-bff.azurewebsites.net" crossorigin>
   <link rel="icon" type="image/x-icon" href="favicon.ico">
 </head>
 <body>
@@ -18,7 +16,7 @@
     <p class="visually-hidden" role="status">Loading quotes…</p>
     <div class="boot__header" aria-hidden="true"></div>
     <div class="boot__page" aria-hidden="true">
-      <div class="boot__hero"><div class="boot__line"></div><div class="boot__line"></div></div>
+      <div class="boot__hero"><div class="boot__title">Discover words that inspire.</div><div class="boot__line"></div></div>
       <div class="boot__stats">
         <div class="boot__box"></div><div class="boot__box"></div><div class="boot__box"></div><div class="boot__box"></div>
       </div>
