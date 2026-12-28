@@ -1,0 +1,50 @@
+@if (error(); as message) {
+  <app-state-message
+    tone="error"
+    title="Quotes could not be loaded"
+    [message]="message"
+    actionLabel="Retry"
+    (action)="reload()"
+  />
+} @else if (response(); as loaded) {
+  <ul class="picker">
+    @for (quote of loaded.items; track quote.id) {
+      <li class="picker__item">
+        <div class="picker__quote">
+          <p class="picker__text">{{ quote.text }}</p>
+          <p class="picker__author">{{ quote.author }}</p>
+        </div>
+        <!-- aria-disabled instead of disabled: the button keeps the focus after a click. -->
+        <button
+          type="button"
+          class="btn btn--secondary picker__add"
+          [attr.aria-disabled]="!canAdd(quote.id)"
+          [attr.aria-label]="buttonLabel(quote.id) + ' quote by ' + quote.author"
+          (click)="onAdd(quote)"
+        >
+          {{ buttonLabel(quote.id) }}
+        </button>
+        @if (failedId() === quote.id && failureMessage(); as failure) {
+          <p class="alert alert--error picker__error" role="alert">{{ failure }}</p>
+        }
+      </li>
+    } @empty {
+      <li>There are no quotes on this page.</li>
+    }
+  </ul>
+} @else {
+  <p role="status">Loading quotes…</p>
+}
+
+@if (totalPages() > 0) {
+  <app-quote-pagination
+    [page]="page()"
+    [totalPages]="totalPages()"
+    [hasPrevious]="page() > 1"
+    [hasNext]="page() < totalPages()"
+    [pageSize]="pageSize()"
+    (previous)="goTo(page() - 1)"
+    (next)="goTo(page() + 1)"
+    (pageSizeChange)="setPageSize($event)"
+  />
+}

@@ -1,0 +1,160 @@
+<div class="collections">
+  <header>
+    <h1 class="collections__title" tabindex="-1" #pageHeading>Collections</h1>
+    <p class="collections__intro">Collect quotes and export them as a CSV file.</p>
+  </header>
+
+  @switch (view()) {
+    @case ('signed-out') {
+      <p class="alert alert--warning collections__signed-out" role="status">
+        You are signed out.
+        <a routerLink="/login" [queryParams]="{ returnUrl: '/collections' }">Log in</a>
+        to continue.
+      </p>
+    }
+    @case ('unsupported') {
+      <app-state-message
+        title="Collections are not available for this account"
+        message="Collections need an account with email and password. Microsoft accounts are not supported yet."
+      />
+    }
+    @case ('create') {
+      <section class="card" aria-labelledby="create-collection-heading">
+        <h2 id="create-collection-heading" class="card__heading">Create a collection</h2>
+        <app-create-collection-form
+          [busy]="store.operation() === 'create'"
+          [error]="failureFor('create')"
+          (submitted)="store.create($event)"
+        />
+      </section>
+    }
+    @case ('collection') {
+      <div class="collections__columns">
+        <div class="collections__main">
+          <section class="card" aria-labelledby="collection-heading">
+            <h2 id="collection-heading" class="card__heading" tabindex="-1" #collectionHeading>
+              {{ store.collection()?.name }}
+            </h2>
+            <p class="collections__count">{{ store.items().length }} of {{ maxQuotes }} quotes</p>
+            @if (lockReason(); as reason) {
+              <p class="collections__hint collections__locked">{{ reason }}</p>
+            }
+
+            <ul class="contents">
+              @for (item of store.items(); track item.quoteId; let index = $index) {
+                <li class="contents__item">
+                  <div class="contents__quote">
+                    @if (item.quote; as quote) {
+                      <p class="contents__text">{{ quote.text }}</p>
+                      <p class="contents__author">{{ quote.author }}</p>
+                    } @else {
+                      <p class="contents__text">Quote #{{ item.quoteId }}</p>
+                    }
+                  </div>
+                  <button
+                    #removeButton
+                    type="button"
+                    class="btn btn--ghost contents__remove"
+                    [attr.aria-disabled]="store.operation() !== null"
+                    [attr.aria-label]="
+                      'Remove quote ' +
+                      (item.quote ? 'by ' + item.quote.author : '#' + item.quoteId)
+                    "
+                    (click)="remove(item.quoteId, index)"
+                  >
+                    {{
+                      store.operation() === 'remove' && store.pendingQuoteId() === item.quoteId
+                        ? 'Removing…'
+                        : 'Remove'
+                    }}
+                  </button>
+                  @if (failureFor('remove', item.quoteId); as message) {
+                    <p class="alert alert--error contents__error" role="alert">{{ message }}</p>
+                  }
+                </li>
+              } @empty {
+                <li class="collections__hint">
+                  This collection is empty. Add quotes from the list.
+                </li>
+              }
+            </ul>
+          </section>
+
+          <div class="card">
+            <app-export-panel
+              [state]="exports.state()"
+              [canExport]="exports.canExport()"
+              [empty]="store.items().length === 0"
+              [outOfDate]="exports.outOfDate()"
+              [downloading]="exports.downloading()"
+              [downloadError]="exports.downloadError()"
+              (requestExport)="exports.requestExport()"
+              (checkAgain)="exports.checkAgain()"
+              (download)="exports.download()"
+            />
+          </div>
+
+          <section class="card" aria-labelledby="new-collection-heading">
+            <h2
+              id="new-collection-heading"
+              class="card__heading"
+              tabindex="-1"
+              #newCollectionHeading
+            >
+              Start a new collection
+            </h2>
+            @if (confirmingNew()) {
+              <p class="collections__hint" role="status">
+                This page cannot open “{{ store.collection()?.name }}” again afterwards. Download
+                its CSV first if you need it.
+              </p>
+              <div class="collections__actions">
+                <button
+                  type="button"
+                  class="btn btn--primary new-collection__confirm"
+                  [disabled]="!exports.canStartNew()"
+                  (click)="startNew()"
+                >
+                  Leave it and start new
+                </button>
+                <button
+                  type="button"
+                  class="btn btn--secondary new-collection__cancel"
+                  (click)="confirmNew(false)"
+                >
+                  Keep this collection
+                </button>
+              </div>
+            } @else {
+              <button
+                type="button"
+                class="btn btn--secondary new-collection__start"
+                [disabled]="!exports.canStartNew()"
+                (click)="confirmNew(true)"
+              >
+                Start a new collection
+              </button>
+            }
+          </section>
+        </div>
+
+        <section class="card" aria-labelledby="picker-heading">
+          <h2 id="picker-heading" class="card__heading">Add quotes</h2>
+          @if (store.isFull()) {
+            <p class="collections__hint" role="status">
+              The collection is full: {{ maxQuotes }} quotes is the limit.
+            </p>
+          }
+          <app-collection-quote-picker
+            [addedIds]="store.quoteIds()"
+            [locked]="store.operation() !== null || store.isFull()"
+            [pendingId]="store.operation() === 'add' ? store.pendingQuoteId() : null"
+            [failedId]="store.failure()?.operation === 'add' ? store.failure()!.quoteId : null"
+            [failureMessage]="store.failure()?.message ?? null"
+            (add)="store.addQuote($event)"
+          />
+        </section>
+      </div>
+    }
+  }
+</div>

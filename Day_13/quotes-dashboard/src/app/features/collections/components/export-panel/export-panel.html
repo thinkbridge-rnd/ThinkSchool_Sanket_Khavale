@@ -1,0 +1,53 @@
+<section class="export" aria-labelledby="export-heading" [attr.aria-busy]="running()">
+  <h2 id="export-heading" class="export__heading" tabindex="-1" #heading>Export</h2>
+
+  <!-- Both live regions are always present, so whatever is added gets announced. -->
+  <p class="export__status" role="status">{{ statusText() }}</p>
+  <div role="alert">
+    @if (errorMessage(); as message) {
+      <p class="alert alert--error export__alert">{{ message }}</p>
+    }
+    @if (downloadError(); as message) {
+      <p class="alert alert--error export__alert">{{ message }}</p>
+    }
+  </div>
+
+  @if (outOfDate()) {
+    <p class="alert alert--warning export__alert export__outdated">
+      The collection has changed since this file was created. Export again to include the changes.
+    </p>
+  }
+  @if (empty()) {
+    <p id="export-hint" class="export__hint">Add at least one quote before you export.</p>
+  }
+
+  <div class="export__actions">
+    @if (state().phase === 'completed') {
+      <button
+        type="button"
+        class="btn btn--primary export__download"
+        [attr.aria-disabled]="downloading()"
+        (click)="onDownload()"
+      >
+        {{ downloading() ? 'Downloading…' : 'Download CSV' }}
+      </button>
+    }
+    @if (state().phase === 'interrupted') {
+      <button type="button" class="btn btn--primary export__check" (click)="onCheckAgain()">
+        Check again
+      </button>
+    }
+    <!-- aria-disabled instead of disabled: the button keeps the focus after a click. -->
+    <button
+      type="button"
+      class="btn export__request"
+      [class.btn--primary]="state().phase !== 'completed' && state().phase !== 'interrupted'"
+      [class.btn--secondary]="state().phase === 'completed' || state().phase === 'interrupted'"
+      [attr.aria-disabled]="!canExport()"
+      [attr.aria-describedby]="empty() ? 'export-hint' : null"
+      (click)="onExport()"
+    >
+      {{ exportLabel() }}
+    </button>
+  </div>
+</section>

@@ -29,3 +29,22 @@ export function readEmailClaim(token: string): string | null {
   const email = readJwtClaims(token)?.['email'];
   return typeof email === 'string' ? email : null;
 }
+
+/** The backend's `User.Id` is a C# int. */
+const MAX_USER_ID = 2_147_483_647;
+
+/**
+ * The database user id from the `sub` claim, or null unless it is a positive integer
+ * written the way the backend writes it (digits only, no leading zero).
+ *
+ * Used only to keep each user's data apart in this browser. It is not verified and must
+ * never decide what someone may do: the backend checks the token on every request.
+ */
+export function readUserIdClaim(token: string): number | null {
+  const subject = readJwtClaims(token)?.['sub'];
+  if (typeof subject !== 'string' || !/^[1-9]\d{0,9}$/.test(subject)) {
+    return null;
+  }
+  const id = Number(subject);
+  return id <= MAX_USER_ID ? id : null;
+}

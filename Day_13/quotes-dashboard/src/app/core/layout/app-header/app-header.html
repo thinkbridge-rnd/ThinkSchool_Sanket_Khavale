@@ -14,6 +14,11 @@
       >
         Quotes
       </a>
+      @if (authMode() !== 'anonymous') {
+        <a routerLink="/collections" routerLinkActive="is-active" ariaCurrentWhenActive="page">
+          Collections
+        </a>
+      }
     </nav>
 
     <div class="app-header__account">

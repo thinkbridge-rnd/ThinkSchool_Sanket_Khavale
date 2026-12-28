@@ -6,7 +6,7 @@ import { describeApiError } from '../http/api-error';
 import { RegisterResponse, TokenResponse } from '../models/auth.models';
 import { AuthApiService } from './auth-api.service';
 import { EntraAuthService, EntraSignOutResult } from './entra/entra-auth.service';
-import { readEmailClaim } from './jwt-claims';
+import { readEmailClaim, readUserIdClaim } from './jwt-claims';
 import { RefreshTokenStorage } from './refresh-token-storage';
 
 /**
@@ -15,6 +15,9 @@ import { RefreshTokenStorage } from './refresh-token-storage';
  *  - 'entra':    Microsoft Entra session (tokens from MSAL)
  */
 export type AuthMode = 'anonymous' | 'internal' | 'entra';
+
+/** Why the last internal session ended: the user signed out, or the server rejected the refresh. */
+export type SessionEnd = 'signed-out' | 'expired';
 
 /** Result of logout(). Local state is cleared in every case. */
 export type LogoutResult =
@@ -38,6 +41,8 @@ interface InternalSession {
   expiresAt: number;
   /** From the token's `email` claim; display only. */
   email: string | null;
+  /** From the token's `sub` claim; null when it is not a database user id. */
+  userId: number | null;
 }
 
 /** Refresh this long before `expires_in` runs out, so a request never leaves with a dying token. */
@@ -74,6 +79,7 @@ export class AuthService {
   private readonly _restoring = signal(false);
   /** Why the last session ended unexpectedly (e.g. refresh rejected). Shown on the login page. */
   private readonly _sessionError = signal<string | null>(null);
+  private readonly _sessionEnd = signal<SessionEnd | null>(null);
 
   /**
    * The one in-flight refresh of the CURRENT session, shared by every caller (single flight).
@@ -92,6 +98,12 @@ export class AuthService {
   readonly isAuthenticated = computed(() => this.authMode() !== 'anonymous');
   /** Email from the internal access token (internal sessions only). */
   readonly userEmail = computed(() => this._session()?.email ?? null);
+  /**
+   * Stable id of the signed-in internal user; null when anonymous, for Microsoft accounts
+   * and for an unusable `sub`. Only for keeping users' local data apart, never for
+   * permissions (see readUserIdClaim).
+   */
+  readonly userId = computed(() => this._session()?.userId ?? null);
   /** Who is signed in, for display: internal email or Microsoft username. */
   readonly displayName = computed<string | null>(() => {
     switch (this.authMode()) {
@@ -105,6 +117,8 @@ export class AuthService {
   });
   readonly restoring = this._restoring.asReadonly();
   readonly sessionError = this._sessionError.asReadonly();
+  /** How the last internal session ended; null before that, and while signed in. */
+  readonly sessionEnd = this._sessionEnd.asReadonly();
 
   // --- commands ----------------------------------------------------------------
 
@@ -285,8 +299,10 @@ export class AuthService {
       accessToken: tokens.access_token,
       expiresAt: Date.now() + tokens.expires_in * 1000,
       email: readEmailClaim(tokens.access_token),
+      userId: readUserIdClaim(tokens.access_token),
     });
     this._sessionError.set(null);
+    this._sessionEnd.set(null);
   }
 
   private clearSession(reason: string | null): void {
@@ -297,5 +313,7 @@ export class AuthService {
     this.storage.clear();
     this._session.set(null);
     this._sessionError.set(reason);
+    // Only a rejected refresh gives a reason; logout() passes null.
+    this._sessionEnd.set(reason === null ? 'signed-out' : 'expired');
   }
 }

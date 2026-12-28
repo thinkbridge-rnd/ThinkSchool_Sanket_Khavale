@@ -30,5 +30,14 @@ export const routes: Routes = [
         (m) => m.QuoteDetailPage,
       ),
   },
+  {
+    path: 'collections',
+    title: 'Collections · Quotes Explorer',
+    canActivate: [authGuard],
+    loadComponent: () =>
+      import('./features/collections/pages/collections/collections-page').then(
+        (m) => m.CollectionsPage,
+      ),
+  },
   { path: '**', redirectTo: '' },
 ];

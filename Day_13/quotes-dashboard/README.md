@@ -425,3 +425,68 @@ The validation logic was corrected to require at least three English alphabetic 
 - Implementing custom validation rules.
 - Testing form state, submission, and error handling.
 - Reviewing AI-generated code and correcting a validation assumption.
+
+---
+
+## 14. Day 18 - Asynchronous Collection CSV Export
+
+Signed-in users can open `/collections`, create a collection, add and remove quotes, and export it as a CSV file in the background.
+
+### How it works
+
+- The export request answers `202` with a job id. The page then asks for the status one second after each answer, so requests never overlap.
+- The page shows Pending, Processing, Completed or Failed, and offers the download when the file is ready.
+- Leaving the page stops the polling. Coming back or reloading continues the same job and never starts a second one.
+- After two minutes, or when the server cannot be reached, "Check again" asks about the same job.
+- One lock is shared by creating, adding, removing and exporting, so the collection cannot change during an export.
+
+### Main files
+
+- `features/collections/state/collection.store.ts`: the current collection.
+- `features/collections/state/collection-export.store.ts`: export, polling and download.
+- `features/collections/state/collection-operation-lock.ts`: the shared lock.
+- `features/collections/state/collection-snapshot.storage.ts`: the saved collection of each user.
+
+### Saved data
+
+The API cannot list or return collections, so the last server answer is kept in `sessionStorage`, under the user id from the token's `sub` claim. Signing out deletes it. An expired session hides it until the same user logs in again in that tab. The user id only keeps local data apart; the backend decides what each user may do.
+
+### API endpoints
+
+| Method | Endpoint | Purpose |
+|---|---|---|
+| POST | `/api/collections` | Create a collection |
+| POST | `/api/collections/{id}/items` | Add a quote |
+| DELETE | `/api/collections/{id}/items/{quoteId}` | Remove a quote |
+| POST | `/api/collections/{id}/exports` | Request an export |
+| GET | `/api/jobs/{jobId}` | Export status |
+| GET | `/api/jobs/{jobId}/download` | Download the CSV |
+
+### Automated tests
+
+| Result | Frontend | Backend |
+|---|---:|---:|
+| Passed | 505 | 137 |
+| Failed | 0 | 0 |
+| Skipped | 61 | 0 |
+
+All 49 frontend test files passed, and the production build succeeds. The skipped frontend tests are existing tests that need a running backend, test credentials or a special proxy configuration.
+
+### Browser verification
+
+Tested manually in a browser against the local API:
+
+- Created a collection and added quotes to it.
+- Requested an export, which went from Pending to Completed.
+- Downloaded the CSV, opened it in Excel, and checked its columns and content.
+- A cancelled status request in the browser did not cancel the export; it continued in the background.
+
+Not every scenario was tested in a browser. For example, continuing an export after a page refresh is covered by automated tests only.
+
+### Known limitations
+
+- **Not working in production yet:** the BFF proxy (`Day_13/quotes-bff`) must first allow the collection and job endpoints. Until then, these requests get 404 on the deployed site.
+- **API restart:** export jobs and generated files are stored in the API's memory, so a restart loses them. The collection itself is not affected, and the page offers a new export.
+- **Reopening:** collections cannot be listed, or reopened after signing out, closing the tab or starting a new collection.
+- **Starting a new collection:** this abandons the saved local copy of the previous one. It does not cancel an export job that is already running on the backend.
+- **Microsoft accounts:** not supported, because the backend requires a numeric user id.

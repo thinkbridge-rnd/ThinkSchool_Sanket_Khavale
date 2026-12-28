@@ -1,0 +1,125 @@
+:host {
+  display: block;
+}
+
+.collections {
+  display: grid;
+  gap: var(--space-6);
+  max-width: var(--content-max-width);
+  margin: 0 auto;
+  padding: var(--space-10) var(--space-4) var(--space-12);
+}
+
+.collections__title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--font-size-hero);
+  line-height: 1.15;
+}
+
+.collections__intro {
+  margin: var(--space-2) 0 0;
+  color: var(--color-text-muted);
+}
+
+.collections__columns {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: var(--space-5);
+}
+
+.collections__main {
+  display: grid;
+  gap: var(--space-5);
+}
+
+.card {
+  display: grid;
+  gap: var(--space-4);
+  min-width: 0;
+  padding: var(--space-6);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-card);
+}
+
+.card__heading {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--font-size-lg);
+  overflow-wrap: anywhere;
+}
+
+.collections__count,
+.collections__hint {
+  margin: 0;
+  color: var(--color-text-muted);
+}
+
+.collections__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+.new-collection__start {
+  justify-self: start;
+}
+
+.contents {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.contents__item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  padding: var(--space-3) 0;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.contents__quote {
+  flex: 1 1 10rem;
+  min-width: 0;
+}
+
+.contents__text,
+.contents__author {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.contents__author {
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+}
+
+.contents__remove[aria-disabled='true'] {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.contents__error {
+  flex-basis: 100%;
+  margin: 0;
+}
+
+@media (max-width: 640px) {
+  .collections {
+    padding-top: var(--space-6);
+  }
+
+  .collections__columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .card {
+    padding: var(--space-4);
+  }
+}
