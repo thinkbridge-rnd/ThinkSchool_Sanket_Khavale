@@ -32,7 +32,7 @@ public sealed class CollectionExportProcessor : ICollectionExportProcessor
                 "Collection ownership validation failed.");
         }
         var csv = new StringBuilder();
-        csv.AppendLine("QuoteId,Author,Text");
+        csv.Append("QuoteId,Author,Text\r\n");
         foreach (var item in collection.Items)
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -49,7 +49,7 @@ public sealed class CollectionExportProcessor : ICollectionExportProcessor
             csv.Append(EscapeCsv(quote.Author));
             csv.Append(',');
             csv.Append(EscapeCsv(quote.Text));
-            csv.AppendLine();
+            csv.Append("\r\n");
         }
         return Encoding.UTF8.GetBytes(csv.ToString());
     }
