@@ -23,6 +23,14 @@ public sealed class ApplicationDbContext(
     public DbSet<QuoteTag> QuoteTags => Set<QuoteTag>();
     public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>(); // Add DbSet for RefreshToken
 
+    public DbSet<OutboxMessage> OutboxMessages => Set<OutboxMessage>();
+
+    public DbSet<ProcessedMessage> ProcessedMessages => Set<ProcessedMessage>();
+
+    public DbSet<QuoteAnalytics> QuoteAnalytics => Set<QuoteAnalytics>();
+
+    public DbSet<CollectionActivity> CollectionActivities => Set<CollectionActivity>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.Entity<User>(entity =>
@@ -218,6 +226,80 @@ public sealed class ApplicationDbContext(
                 .OnDelete(DeleteBehavior.Cascade);
 
             entity.HasIndex(qt => qt.TagId);
+        });
+
+        // Messaging configuration
+        modelBuilder.Entity<OutboxMessage>(entity =>
+        {
+            entity.ToTable("OutboxMessages");
+
+            entity.HasKey(message => message.Id);
+
+            entity.HasIndex(message => message.MessageId)
+                .IsUnique();
+
+            entity.Property(message => message.EventType)
+                .HasMaxLength(OutboxMessage.MaxEventTypeLength)
+                .IsRequired();
+
+            entity.Property(message => message.Payload)
+                .HasMaxLength(OutboxMessage.MaxPayloadLength)
+                .IsRequired();
+
+            entity.Property(message => message.LastError)
+                .HasMaxLength(OutboxMessage.MaxLastErrorLength);
+
+            // Only pending rows are indexed, so polling ignores published history.
+            entity.HasIndex(message => message.NextAttemptAtUtc)
+                .HasFilter("[PublishedAtUtc] IS NULL");
+        });
+
+        modelBuilder.Entity<ProcessedMessage>(entity =>
+        {
+            entity.ToTable("ProcessedMessages");
+
+            // The unique constraint that makes consumers idempotent.
+            entity.HasKey(message => new
+            {
+                message.ConsumerName,
+                message.MessageId
+            });
+
+            entity.Property(message => message.ConsumerName)
+                .HasMaxLength(ProcessedMessage.MaxConsumerNameLength);
+        });
+
+        modelBuilder.Entity<QuoteAnalytics>(entity =>
+        {
+            entity.ToTable("QuoteAnalytics");
+
+            // No foreign key to Quotes: an event about a deleted quote is still valid.
+            entity.HasKey(analytics => analytics.QuoteId);
+
+            entity.Property(analytics => analytics.QuoteId)
+                .ValueGeneratedNever();
+        });
+
+        modelBuilder.Entity<CollectionActivity>(entity =>
+        {
+            entity.ToTable("CollectionActivities");
+
+            entity.HasKey(activity => activity.Id);
+
+            entity.Property(activity => activity.ActivityType)
+                .HasMaxLength(CollectionActivity.MaxActivityTypeLength)
+                .IsRequired();
+
+            entity.HasIndex(activity => new
+            {
+                activity.CollectionId,
+                activity.MessageId
+            }).IsUnique();
+
+            entity.HasOne<Collection>()
+                .WithMany()
+                .HasForeignKey(activity => activity.CollectionId)
+                .OnDelete(DeleteBehavior.Cascade);
         });
 
     }

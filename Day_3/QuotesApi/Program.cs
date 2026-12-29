@@ -2,6 +2,7 @@
 using System.Diagnostics;
 using QuotesApi.Endpoints;
 using QuotesApi.Infrastructure;
+using QuotesApi.Messaging;
 using Serilog;
 using Serilog.Context;
 using OpenTelemetry.Resources;
@@ -61,6 +62,7 @@ builder.Services.AddMediatR(cfg =>
     cfg.RegisterServicesFromAssembly(typeof(Program).Assembly));
 builder.Services.AddResilientHttpClient();
 builder.AddInfrastructure();
+builder.AddMessaging();
 builder.AddJwtAuthentication();
 
 builder.Services.AddRateLimiter(options =>
