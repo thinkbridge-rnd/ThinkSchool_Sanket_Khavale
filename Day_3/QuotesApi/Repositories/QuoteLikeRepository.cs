@@ -44,6 +44,10 @@ public sealed class QuoteLikeRepository(
     {
         dbContext.QuoteLikes.Add(like);
 
+        // Saved by the same SaveChangesAsync, so the like and its event are
+        // committed together or not at all.
+        dbContext.OutboxMessages.Add(OutboxMessage.ForQuoteLiked(like));
+
         await dbContext.SaveChangesAsync(cancellationToken);
 
         logger.LogInformation(

@@ -1,0 +1,39 @@
+:host {
+  display: block;
+}
+
+.export {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.export__heading,
+.export__status,
+.export__hint,
+.export__alert {
+  margin: 0;
+}
+
+.export__heading {
+  font-family: var(--font-display);
+  font-size: var(--font-size-lg);
+}
+
+.export__status {
+  font-weight: 600;
+}
+
+.export__hint {
+  color: var(--color-text-muted);
+}
+
+.export__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+.btn[aria-disabled='true'] {
+  opacity: 0.6;
+  cursor: not-allowed;
+}

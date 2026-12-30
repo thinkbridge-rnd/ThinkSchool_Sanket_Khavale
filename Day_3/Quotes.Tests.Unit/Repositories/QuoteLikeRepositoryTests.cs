@@ -1,3 +1,4 @@
+using System.Text.Json;
 using FluentAssertions;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
@@ -78,6 +79,99 @@ public class QuoteLikeRepositoryTests
         storedLike.QuoteId.Should().Be(quote.Id);
         storedLike.UserId.Should().Be(user.Id);
         storedLike.LikedAt.Should().Be(Timestamp);
+    }
+
+    [Fact]
+    public async Task AddLikeAsync_SavesOnePendingQuoteLikedEvent()
+    {
+        await using var testContext = await RepositoryTestContext.CreateAsync();
+        var user = await testContext.CreateUserAsync();
+        var quote = await testContext.CreateQuoteAsync(user.Id);
+
+        await testContext.Repository.AddLikeAsync(
+            new QuoteLike(quote.Id, user.Id, Timestamp),
+            CancellationToken.None);
+
+        testContext.DbContext.ChangeTracker.Clear();
+        var message = await testContext.DbContext.OutboxMessages.SingleAsync();
+        message.MessageId.Should().NotBeEmpty();
+        message.EventType.Should().Be("QuoteLiked");
+        message.CreatedAt.Should().Be(Timestamp);
+        message.NextAttemptAtUtc.Should().Be(Timestamp.UtcDateTime);
+        message.AttemptCount.Should().Be(0);
+        message.PublishedAtUtc.Should().BeNull();
+        message.LastError.Should().BeNull();
+
+        using var payload = JsonDocument.Parse(message.Payload);
+        payload.RootElement.EnumerateObject().Select(property => property.Name)
+            .Should().BeEquivalentTo("messageId", "eventType", "quoteId", "userId", "likedAt");
+        payload.RootElement.GetProperty("messageId").GetGuid().Should().Be(message.MessageId);
+        payload.RootElement.GetProperty("eventType").GetString().Should().Be("QuoteLiked");
+        payload.RootElement.GetProperty("quoteId").GetInt32().Should().Be(quote.Id);
+        payload.RootElement.GetProperty("userId").GetInt32().Should().Be(user.Id);
+        payload.RootElement.GetProperty("likedAt").GetDateTimeOffset().Should().Be(Timestamp);
+    }
+
+    [Fact]
+    public async Task AddLikeAsync_WhenLikeAlreadyExists_DoesNotSaveAnotherEvent()
+    {
+        await using var testContext = await RepositoryTestContext.CreateAsync();
+        var user = await testContext.CreateUserAsync();
+        var quote = await testContext.CreateQuoteAsync(user.Id);
+        await testContext.Repository.AddLikeAsync(
+            new QuoteLike(quote.Id, user.Id, Timestamp),
+            CancellationToken.None);
+        testContext.DbContext.ChangeTracker.Clear();
+
+        // What the losing request does when two identical likes race.
+        var act = () => testContext.Repository.AddLikeAsync(
+            new QuoteLike(quote.Id, user.Id, Timestamp.AddMinutes(1)),
+            CancellationToken.None);
+
+        await act.Should().ThrowAsync<DbUpdateException>();
+        (await testContext.DbContext.QuoteLikes.CountAsync()).Should().Be(1);
+        (await testContext.DbContext.OutboxMessages.CountAsync()).Should().Be(1);
+    }
+
+    [Fact]
+    public async Task AddLikeAsync_WhenEventCannotBeSaved_DoesNotSaveLike()
+    {
+        await using var testContext = await RepositoryTestContext.CreateAsync();
+        var user = await testContext.CreateUserAsync();
+        var quote = await testContext.CreateQuoteAsync(user.Id);
+        await testContext.DbContext.Database.ExecuteSqlRawAsync(
+            "CREATE TRIGGER RejectOutbox BEFORE INSERT ON OutboxMessages " +
+            "BEGIN SELECT RAISE(ABORT, 'outbox unavailable'); END;");
+
+        var act = () => testContext.Repository.AddLikeAsync(
+            new QuoteLike(quote.Id, user.Id, Timestamp),
+            CancellationToken.None);
+
+        await act.Should().ThrowAsync<DbUpdateException>();
+        (await testContext.DbContext.QuoteLikes.CountAsync()).Should().Be(0);
+        (await testContext.DbContext.OutboxMessages.CountAsync()).Should().Be(0);
+    }
+
+    [Fact]
+    public async Task AddLikeAsync_AfterUnlike_SavesNewEventWithNewMessageId()
+    {
+        await using var testContext = await RepositoryTestContext.CreateAsync();
+        var user = await testContext.CreateUserAsync();
+        var quote = await testContext.CreateQuoteAsync(user.Id);
+        await testContext.Repository.AddLikeAsync(
+            new QuoteLike(quote.Id, user.Id, Timestamp),
+            CancellationToken.None);
+        await testContext.Repository.RemoveLikeAsync(
+            quote.Id, user.Id, CancellationToken.None);
+
+        await testContext.Repository.AddLikeAsync(
+            new QuoteLike(quote.Id, user.Id, Timestamp.AddMinutes(1)),
+            CancellationToken.None);
+
+        var messageIds = await testContext.DbContext.OutboxMessages
+            .Select(message => message.MessageId)
+            .ToListAsync();
+        messageIds.Should().HaveCount(2).And.OnlyHaveUniqueItems();
     }
 
     [Fact]

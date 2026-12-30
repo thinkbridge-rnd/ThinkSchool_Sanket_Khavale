@@ -49,6 +49,18 @@ describe('authGuard', () => {
     http.expectNone('/api/quotes/123');
   });
 
+  it('collections: signed out goes to /login, signed in opens the page', async () => {
+    const harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl('/collections');
+    expect(router.url).toBe('/login?returnUrl=%2Fcollections');
+
+    const login = auth.login('reader@example.com', 'password');
+    http.expectOne('/api/auth/login').flush(TOKENS);
+    await login;
+    await harness.navigateByUrl('/collections');
+    expect(router.url).toBe('/collections');
+  });
+
   it('signed out: keeps the query string of the requested URL', async () => {
     const harness = await RouterTestingHarness.create();
     await harness.navigateByUrl('/quotes/123?from=card&x=1');

@@ -1,5 +1,7 @@
 import {
+  APP_BOOTSTRAP_LISTENER,
   ApplicationConfig,
+  Injector,
   inject,
   provideAppInitializer,
   provideBrowserGlobalErrorListeners,
@@ -14,6 +16,7 @@ import { EntraAuthService } from './core/auth/entra/entra-auth.service';
 import { apiBaseUrlInterceptor } from './core/interceptors/api-base-url.interceptor';
 import { authInterceptor } from './core/interceptors/auth.interceptor';
 import { retryInterceptor } from './core/interceptors/retry.interceptor';
+import { CollectionSnapshotStorage } from './features/collections/state/collection-snapshot.storage';
 
 export const appConfig: ApplicationConfig = {
   providers: [
@@ -35,5 +38,14 @@ export const appConfig: ApplicationConfig = {
     // Start MSAL and restore a cached Microsoft account (no-op when not configured).
     // main.ts adds the MSAL providers, because they are loaded only when configured.
     provideAppInitializer(() => inject(EntraAuthService).initialize()),
+    // Started with the app, so signing out on any page deletes that user's saved collection.
+    {
+      provide: APP_BOOTSTRAP_LISTENER,
+      multi: true,
+      useFactory: () => {
+        const injector = inject(Injector);
+        return () => void injector.get(CollectionSnapshotStorage);
+      },
+    },
   ],
 };

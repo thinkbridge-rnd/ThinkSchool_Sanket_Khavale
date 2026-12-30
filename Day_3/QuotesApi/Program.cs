@@ -2,6 +2,7 @@
 using System.Diagnostics;
 using QuotesApi.Endpoints;
 using QuotesApi.Infrastructure;
+using QuotesApi.Messaging;
 using Serilog;
 using Serilog.Context;
 using OpenTelemetry.Resources;
@@ -11,7 +12,7 @@ using System.Threading.RateLimiting;
 using QuotesApi.Abstractions;
 using QuotesApi.Services;
 using QuotesApi.Repositories;
-
+using QuotesApi.BackgroundJobs;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -53,10 +54,15 @@ builder.Services.AddSingleton<IClock, SystemClock>();
 builder.Services.AddScoped<IQuoteLikeService, QuoteLikeService>();
 builder.Services.AddScoped<IQuoteLikeRepository, QuoteLikeRepository>();
 builder.Services.AddOpenApi();
+builder.Services.AddSingleton<ICollectionExportQueue, CollectionExportQueue>();
+builder.Services.AddSingleton<ICollectionExportJobStore, CollectionExportJobStore>();
+builder.Services.AddScoped<ICollectionExportProcessor, CollectionExportProcessor>();
+builder.Services.AddHostedService<CollectionExportWorker>();
 builder.Services.AddMediatR(cfg =>
     cfg.RegisterServicesFromAssembly(typeof(Program).Assembly));
 builder.Services.AddResilientHttpClient();
 builder.AddInfrastructure();
+builder.AddMessaging();
 builder.AddJwtAuthentication();
 
 builder.Services.AddRateLimiter(options =>
@@ -127,6 +133,7 @@ await app.SeedDevelopmentUserAsync(
 app.MapAuthEndpoints();
 app.MapQuoteEndpoints();
 app.MapCollectionEndpoints();
+app.MapCollectionExportEndpoints();
 
 // Local health endpoint
 app.MapGet("/health", () =>

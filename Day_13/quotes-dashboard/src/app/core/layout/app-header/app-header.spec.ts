@@ -8,11 +8,13 @@
  * to a closed port); that token is then revoked against the real server.
  */
 import { HttpErrorResponse, HttpInterceptorFn, provideHttpClient, withFetch, withInterceptors } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { Component } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 
+import { testTokens } from '../../../../testing/test-jwt';
 import { AuthApiService } from '../../auth/auth-api.service';
 import { AuthService } from '../../auth/auth.service';
 import { RefreshTokenStorage } from '../../auth/refresh-token-storage';
@@ -99,11 +101,28 @@ describe('AppHeader', () => {
     const nav = el.querySelector('nav[aria-label="Main"]');
     expect(nav).not.toBeNull();
     expect(nav!.querySelector('a')?.getAttribute('aria-current')).toBe('page');
+    expect(link('Collections')).toBeNull();
     expect(link('Log in')?.getAttribute('href')).toBe('/login');
     expect(link('Register')?.getAttribute('href')).toBe('/register');
     expect(logoutButton()).toBeNull();
     expect(el.textContent).not.toContain('Signed in as');
     expect(notice()).toBeNull();
+  });
+
+  it('signed in: the navigation also has Collections (test token, no backend)', async () => {
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({
+      imports: [AppHeader],
+      providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()],
+    });
+    const login = TestBed.inject(AuthService).login('reader@example.com', 'password');
+    TestBed.inject(HttpTestingController).expectOne('/api/auth/login').flush(testTokens('1'));
+    await login;
+    fixture = TestBed.createComponent(AppHeader);
+    el = fixture.nativeElement as HTMLElement;
+    await fixture.whenStable();
+    expect(link('Collections')?.getAttribute('href')).toBe('/collections');
+    sessionStorage.clear(); // the test refresh token must not reach the real server below
   });
 
   it('signed in: shows who is signed in and Log out; Log out revokes on the real server and says so', async (ctx) => {
