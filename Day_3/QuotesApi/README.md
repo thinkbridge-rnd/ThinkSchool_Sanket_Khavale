@@ -788,25 +788,31 @@ Succeeded
 
 The API uses `Microsoft.Extensions.Http.Resilience` to make outbound HTTP requests more reliable.
 
-A named HttpClient (`quotes-api`) is registered with the following resilience pipeline:
+A named HttpClient (`quotes-api`) is registered with the following resilience pipeline, from outermost to innermost:
 
-- **Retry:** Up to 3 retries for transient failures.
-- **Backoff:** Exponential delay with jitter enabled.
-- **Retry logging:** Each retry logs a warning with the attempt number, delay, and failure reason.
-- **Circuit breaker:** Opens when the failure ratio reaches 50% over a 30-second sampling window, with a minimum throughput of 4 requests.
-- **Timeout:** 10 seconds for the overall resilience pipeline.
+1. **Bulkhead:** At most 20 concurrent requests, with no queue. Excess requests fail immediately and do not count as circuit breaker failures.
+2. **Circuit breaker:** Opens for 30 seconds when the failure ratio reaches 50% over a 60-second sampling window, with a minimum throughput of 4 requests. It is outside retry, so a request and all its retries count once.
+3. **Overall timeout:** 10 seconds for all attempts and delays together.
+4. **Retry:** Up to 3 retries with exponential backoff (starting at about 500 ms) and jitter. Unsafe methods (POST, PUT, PATCH, DELETE and CONNECT) are never retried.
+5. **Attempt timeout:** 2 seconds for each attempt.
+
+Retry and the circuit breaker share one definition of a transient failure: HTTP 408, 429 and 5xx responses, `HttpRequestException`, and timeouts from this pipeline.
+
+Each authority (scheme, host and port) has its own pipeline, so a failing dependency cannot open the circuit for another one.
+
+**Logging:** retries (Warning), rejected requests (Warning), and circuit transitions to Open (Error), Half-Open (Warning) and Closed (Information).
 
 The resilient client is also used for Microsoft Entra ID metadata requests.
 
 ### Verify HTTP resilience
 
-Run the test project:
+Run the resilience tests (Docker is not required):
 
 ```sh
-dotnet test Day_3/QuotesApi.Tests/QuotesApi.Tests.csproj
+dotnet test Day_3/QuotesApi.Tests/QuotesApi.Tests.csproj --filter "FullyQualifiedName~HttpResilienceTests"
 ```
 
-`HttpResilienceTests` simulates a transient `503 Service Unavailable` response followed by a successful `200 OK` response. It verifies that Polly retries the request and that a retry warning is logged.
+`HttpResilienceTests` uses a fake `HttpMessageHandler` and a fake clock to verify retries, circuit opening and recovery, timeouts, the bulkhead, and isolation between authorities.
 
 
 ## Day 5 - Azure Container Apps Deployment
