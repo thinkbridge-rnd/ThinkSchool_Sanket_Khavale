@@ -38,6 +38,56 @@ public class IdempotentMessageProcessorTests
         record.MessageId.Should().Be(QuoteLiked.MessageId);
         record.ProcessedAt.Should().Be(database.Clock.UtcNow);
     }
+    [Fact]
+    public async Task PublisherRetry_DeliversSameMessageTwice_ConsumerAppliesChangeOnlyOnce()
+    {
+        await using var database = await OutboxTestDatabase.CreateAsync();
+
+        var message = await database.AddMessageAsync();
+        var sender = new FakeServiceBusSender();
+        await database.ExecuteSqlAsync(
+            "CREATE TRIGGER RejectPublished BEFORE UPDATE ON OutboxMessages " +
+            "WHEN NEW.PublishedAtUtc IS NOT NULL " +
+            "BEGIN SELECT RAISE(ABORT, 'database unavailable'); END;");
+
+        await database.CreatePublisher(sender).PublishDueAsync(CancellationToken.None);
+
+        (await database.GetMessageAsync(message.Id))
+            .PublishedAtUtc.Should().BeNull();
+        await database.ExecuteSqlAsync("DROP TRIGGER RejectPublished");
+        database.Clock.Advance(OutboxPublisher.ClaimDuration);
+        await database.CreatePublisher(sender).PublishDueAsync(CancellationToken.None);
+        sender.Sent.Should().HaveCount(2);
+        sender.Sent[0].MessageId.Should().Be(message.MessageId.ToString());
+        sender.Sent[1].MessageId.Should().Be(message.MessageId.ToString());
+        var firstEvent = QuoteLikedEvent.Parse(
+            sender.Sent[0].Body,
+            sender.Sent[0].MessageId);
+
+        var secondEvent = QuoteLikedEvent.Parse(
+            sender.Sent[1].Body,
+            sender.Sent[1].MessageId);
+
+        var firstProcessed = await ProcessAsync(
+            database,
+            "QuoteAnalytics",
+            _ => AddOneLike(_),
+            firstEvent);
+        var secondProcessed = await ProcessAsync(
+            database,
+            "QuoteAnalytics",
+            _ => AddOneLike(_),
+            secondEvent);
+        firstProcessed.Should().BeTrue();
+        secondProcessed.Should().BeFalse();
+
+        await using var dbContext = database.CreateDbContext();
+        var analytics = await dbContext.QuoteAnalytics.SingleAsync();
+        analytics.TotalLikeEvents.Should().Be(1);
+
+        var processedCount = await dbContext.ProcessedMessages.CountAsync();
+        processedCount.Should().Be(1);
+    }
 
     [Fact]
     public async Task SameMessage_IsProcessedByEachConsumer()
