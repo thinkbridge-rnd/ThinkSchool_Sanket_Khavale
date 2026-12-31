@@ -243,9 +243,16 @@ public class QuotePageCacheServiceTests
         var repositoryCancelled = NewSignal<bool>();
         host.Respond(async (_, _, token) =>
         {
-            await using var registration =
-                token.Register(() => repositoryCancelled.TrySetResult(true));
-            await Task.Delay(System.Threading.Timeout.Infinite, token);
+            try
+            {
+                await Task.Delay(System.Threading.Timeout.Infinite, token);
+            }
+            catch (OperationCanceledException) when (token.IsCancellationRequested)
+            {
+                repositoryCancelled.TrySetResult(true);
+                throw;
+            }
+
             throw new InvalidOperationException("Unreachable");
         });
         var pending = host.GetAsync(page, 20, request.Token);
