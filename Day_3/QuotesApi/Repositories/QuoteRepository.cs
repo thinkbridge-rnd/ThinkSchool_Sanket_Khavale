@@ -3,6 +3,7 @@ using QuotesApi.Data;
 using QuotesApi.Models;
 using System.Diagnostics;
 using QuotesApi.Abstractions;
+using QuotesApi.Caching;
 
 namespace QuotesApi.Repositories;
 
@@ -136,5 +137,38 @@ public sealed class QuoteRepository(
         logger.LogInformation("Updated quote {QuoteId}", id);
 
         return result;
+    }
+
+    public async Task<CachedQuotePage> GetPublicPageAsync(
+        int page,
+        int size,
+        CancellationToken cancellationToken)
+    {
+        using var activity = ActivitySource.StartActivity("quotes.fetch-public-page");
+
+        activity?.SetTag("quotes.page", page);
+        activity?.SetTag("quotes.page_size", size);
+
+        var quotes = dbContext.Quotes.AsNoTracking();
+        var likes = dbContext.QuoteLikes.AsNoTracking();
+
+        var query = quotes.OrderBy(quote => quote.Id);
+
+        var totalCount = await query.CountAsync(cancellationToken);
+
+        var items = await query
+            .Select(quote => new CachedQuote(
+                quote.Id,
+                quote.Author,
+                quote.Text,
+                likes.Count(like => like.QuoteId == quote.Id)))
+            .Skip((page - 1) * size)
+            .Take(size)
+            .ToListAsync(cancellationToken);
+
+        activity?.SetTag("quotes.total_count", totalCount);
+        activity?.SetTag("quotes.returned_count", items.Count);
+
+        return new CachedQuotePage(items, page, size, totalCount);
     }
 }

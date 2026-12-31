@@ -9,13 +9,15 @@ namespace QuotesApi.Services;
 
 public sealed class QuoteLikeService(
         IQuoteLikeRepository repository,
-        IClock clock) : IQuoteLikeService
+        IClock clock,
+        QuotePageCacheService cacheService,
+        ILogger<QuoteLikeService> logger) : IQuoteLikeService
 {
 
     public async Task<bool> LikeAsync(
-        int quoteId,
-        int userId,
-        CancellationToken cancellationToken)
+    int quoteId,
+    int userId,
+    CancellationToken cancellationToken)
     {
         await ValidateUserAndQuoteAsync(
             quoteId, userId, cancellationToken);
@@ -34,13 +36,29 @@ public sealed class QuoteLikeService(
         try
         {
             await repository.AddLikeAsync(like, cancellationToken);
-            return true;
         }
         catch (DbUpdateException ex) when (ex.IsUniqueConstraintViolation())
         {
             // Another concurrent request inserted the same like.
             return false;
         }
+
+        try
+        {
+            await cacheService.InvalidateAsync(CancellationToken.None);
+        }
+        catch (Exception ex)
+        {
+            // The database insert succeeded. Don't report the operation as failed.
+            // Cache entries will eventually expire.
+            logger.LogError(
+                ex,
+                "Like was saved for Quote {QuoteId}, User {UserId}, but cache invalidation failed",
+                quoteId,
+                userId);
+        }
+
+        return true;
     }
 
 
@@ -51,9 +69,25 @@ public sealed class QuoteLikeService(
     {
         await ValidateUserAndQuoteAsync(
             quoteId, userId, cancellationToken);
-
-        return await repository.RemoveLikeAsync(
-            quoteId, userId, cancellationToken);
+        var removed = await repository.RemoveLikeAsync(
+            quoteId,
+            userId,
+            cancellationToken);
+        if (!removed)
+            return false;
+        try
+        {
+            await cacheService.InvalidateAsync(CancellationToken.None);
+        }
+        catch (Exception ex)
+        {
+            logger.LogError(
+                ex,
+                "Like was removed for Quote {QuoteId}, User {UserId}, but cache invalidation failed",
+                quoteId,
+                userId);
+        }
+        return true;
     }
 
     public async Task<QuoteLikeStatus?> GetStatusAsync(

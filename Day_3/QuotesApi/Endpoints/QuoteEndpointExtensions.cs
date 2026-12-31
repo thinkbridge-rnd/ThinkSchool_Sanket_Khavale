@@ -7,12 +7,10 @@ using QuotesApi.Contracts;
 using QuotesApi.Models;
 using QuotesApi.Repositories;
 using System.Diagnostics;
-using Microsoft.Identity.Client.Extensions.Msal;
 using QuotesApi.Abstractions;
 using QuotesApi.Services;
 using MediatR;
 using QuotesApi.Features.Quotes.Commands;
-using QuotesApi.Features.Quotes.Queries;
 using QuotesApi.Performance;
 
 namespace QuotesApi.Endpoints;
@@ -59,7 +57,8 @@ public static class QuoteEndpointExtensions
             int? page,
             int? size,
             ClaimsPrincipal user,
-            ISender sender,
+            QuotePageCacheService cacheService,
+            IQuoteLikeRepository quoteLikeRepository,
             ILoggerFactory loggerFactory,
             CancellationToken cancellationToken) =>
         {
@@ -93,21 +92,40 @@ public static class QuoteEndpointExtensions
             var currentUserId = GetAuthenticatedUserId(user);
             // var result = await repository.GetPageAsync(
             //     currentPage, pageSize, currentUserId, cancellationToken);
-            var result = await sender.Send(
-                new GetQuotesQuery(currentPage, pageSize, currentUserId), cancellationToken
-            );
+
+            // Public quote data comes from HybridCache.
+            var result = await cacheService.GetPageAsync(
+                currentPage,
+                pageSize,
+                cancellationToken);
+
+            // User-specific like information is fetched separately.
+            IReadOnlySet<int> likedQuoteIds = currentUserId.HasValue
+                ? await quoteLikeRepository.GetLikedQuoteIdsAsync(
+                    currentUserId.Value,
+                    result.Items.Select(quote => quote.Id).ToArray(),
+                    cancellationToken)
+                : new HashSet<int>();
 
             activity?.SetTag("quotes.total_count", result.TotalCount);
-            // activity?.SetTag("quotes.returned_count", result.Items.Count());
             activity?.SetTag("quotes.returned_count", result.Items.Count);
 
+            // Reconstruct the existing API response.
             var response = new QuotePageResponse(
-                result.Items.Select(ToResponse).ToArray(),
-                currentPage, pageSize, result.TotalCount);
+                result.Items.Select(quote => new QuoteResponse(
+                    quote.Id,
+                    quote.Author,
+                    quote.Text,
+                    quote.LikeCount,
+                    likedQuoteIds.Contains(quote.Id)
+                )).ToArray(),
+                result.Page,
+                result.Size,
+                result.TotalCount);
 
             logger.LogInformation(
                 "Retrieved {QuoteCount} quotes from {TotalCount} total quotes",
-                result.Items.Count(), result.TotalCount);
+                result.Items.Count, result.TotalCount);
 
             return TypedResults.Ok(response);
         })
@@ -121,6 +139,7 @@ public static class QuoteEndpointExtensions
                 UpdateQuoteRequest request,
                 IQuoteRepository repository,
                 ILoggerFactory loggerFactory,
+                QuotePageCacheService cacheService,
                 CancellationToken cancellationToken) =>
             {
                 var logger = loggerFactory.CreateLogger("QuotesApi.QuoteEndpoints");
@@ -143,6 +162,18 @@ public static class QuoteEndpointExtensions
                         id, result.Error);
 
                     return ToValidationProblem(result.Error!);
+                }
+
+                try
+                {
+                    await cacheService.InvalidateAsync(CancellationToken.None);
+                }
+                catch (Exception ex)
+                {
+                    logger.LogError(
+                        ex,
+                        "Quote {QuoteId} was updated, but cache invalidation failed",
+                        id);
                 }
 
                 logger.LogInformation("Quote {QuoteId} updated successfully", id);
@@ -244,6 +275,7 @@ public static class QuoteEndpointExtensions
             IQuoteRepository repository,
             IAuthorizationService authorizationService,
             ClaimsPrincipal user,
+            QuotePageCacheService cacheService,
             ILoggerFactory loggerFactory,
             CancellationToken cancellationToken) =>
         {
@@ -277,6 +309,17 @@ public static class QuoteEndpointExtensions
             {
                 logger.LogWarning("Quote {QuoteId} could not be deleted", id);
                 return Results.NotFound();
+            }
+            try
+            {
+                await cacheService.InvalidateAsync(CancellationToken.None);
+            }
+            catch (Exception ex)
+            {
+                logger.LogError(
+                    ex,
+                    "Quote {QuoteId} was deleted, but cache invalidation failed",
+                    quote.Id);
             }
 
             logger.LogInformation("Quote {QuoteId} deleted successfully", id);
@@ -492,3 +535,65 @@ public static class QuoteEndpointExtensions
             [error.Field] = [error.Message]
         });
 }
+
+/*
+quotes.MapGet("", async Task<Results<Ok<QuotePageResponse>, ValidationProblem>> (
+            int? page,
+            int? size,
+            ClaimsPrincipal user,
+            ISender sender,
+            ILoggerFactory loggerFactory,
+            CancellationToken cancellationToken) =>
+        {
+            var logger = loggerFactory.CreateLogger("QuotesApi.QuoteEndpoints");
+            var currentPage = page ?? 1;
+            var pageSize = size ?? 20;
+
+            logger.LogInformation(
+                "Fetching quotes page {Page} with size {PageSize}",
+                currentPage, pageSize);
+
+            var errors = new Dictionary<string, string[]>();
+
+            if (currentPage < 1)
+                errors["page"] = ["Page must be greater than zero."];
+
+            if (pageSize is < 1 or > 100)
+                errors["size"] = ["Size must be between 1 and 100."];
+
+            if (errors.Count > 0)
+            {
+                logger.LogWarning("Invalid quote pagination parameters");
+                return TypedResults.ValidationProblem(errors);
+            }
+
+            using var activity = ActivitySource.StartActivity("quotes.fetch-page");
+
+            activity?.SetTag("quotes.page", currentPage);
+            activity?.SetTag("quotes.page_size", pageSize);
+
+            var currentUserId = GetAuthenticatedUserId(user);
+            // var result = await repository.GetPageAsync(
+            //     currentPage, pageSize, currentUserId, cancellationToken);
+            var result = await sender.Send(
+                new GetQuotesQuery(currentPage, pageSize, currentUserId), cancellationToken
+            );
+
+            activity?.SetTag("quotes.total_count", result.TotalCount);
+            // activity?.SetTag("quotes.returned_count", result.Items.Count());
+            activity?.SetTag("quotes.returned_count", result.Items.Count);
+
+            var response = new QuotePageResponse(
+                result.Items.Select(ToResponse).ToArray(),
+                currentPage, pageSize, result.TotalCount);
+
+            logger.LogInformation(
+                "Retrieved {QuoteCount} quotes from {TotalCount} total quotes",
+                result.Items.Count(), result.TotalCount);
+
+            return TypedResults.Ok(response);
+        })
+        .WithName("GetQuotes")
+        .WithSummary("Get a page of quotes")
+        .Produces<QuotePageResponse>();
+        */

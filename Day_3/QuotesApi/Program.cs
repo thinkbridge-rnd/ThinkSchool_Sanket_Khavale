@@ -13,7 +13,7 @@ using QuotesApi.Abstractions;
 using QuotesApi.Services;
 using QuotesApi.Repositories;
 using QuotesApi.BackgroundJobs;
-
+using StackExchange.Redis;
 var builder = WebApplication.CreateBuilder(args);
 
 // Configure Serilog
@@ -24,8 +24,6 @@ builder.Host.UseSerilog((context, services, configuration) =>
         .ReadFrom.Services(services)
         .Enrich.FromLogContext();
 });
-
-
 var appInsightsConnectionString =
     builder.Configuration["APPLICATIONINSIGHTS_CONNECTION_STRING"]
     ?? builder.Configuration["ApplicationInsights:ConnectionString"];
@@ -62,8 +60,36 @@ builder.Services.AddMediatR(cfg =>
     cfg.RegisterServicesFromAssembly(typeof(Program).Assembly));
 builder.Services.AddResilientHttpClient();
 builder.AddInfrastructure();
+builder.Services.AddScoped<QuotePageCacheService>();
 builder.AddMessaging();
 builder.AddJwtAuthentication();
+// Register HybridCache (L1 in-memory cache)
+builder.Services.AddHybridCache();
+// Register Redis (L2 distributed cache) only when configured
+var redisConnectionString =
+    builder.Configuration.GetConnectionString("Redis");
+if (!string.IsNullOrWhiteSpace(redisConnectionString))
+{
+    builder.Services.AddStackExchangeRedisCache(options =>
+    {
+        var redisOptions =
+            ConfigurationOptions.Parse(redisConnectionString);
+        // Fail commands instead of queueing them while disconnected.
+        redisOptions.BacklogPolicy = BacklogPolicy.FailFast;
+        // Shorter failure detection for Redis outages.
+        redisOptions.ConnectTimeout = 1000;
+        redisOptions.AsyncTimeout = 1000;
+        redisOptions.ConnectRetry = 1;
+        // Allow automatic reconnection when Redis becomes available again.
+        redisOptions.AbortOnConnectFail = false;
+        options.ConfigurationOptions = redisOptions;
+    });
+}
+else
+{
+    Log.Warning(
+        "Redis is not configured. HybridCache will use in-memory caching only.");
+}
 
 builder.Services.AddRateLimiter(options =>
 {
