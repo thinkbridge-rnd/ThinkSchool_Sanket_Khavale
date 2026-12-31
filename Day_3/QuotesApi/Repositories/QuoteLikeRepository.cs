@@ -91,4 +91,20 @@ public sealed class QuoteLikeRepository(
                 like => like.QuoteId == quoteId,
                 cancellationToken);
     }
+
+    public async Task<IReadOnlySet<int>> GetLikedQuoteIdsAsync(
+        int userId,
+        IReadOnlyCollection<int> quoteIds,
+        CancellationToken cancellationToken)
+    {
+        var likedQuoteIds = await dbContext.QuoteLikes
+            .AsNoTracking()
+            .Where(like =>
+                like.UserId == userId &&
+                quoteIds.Contains(like.QuoteId))
+            .Select(like => like.QuoteId)
+            .ToListAsync(cancellationToken);
+
+        return likedQuoteIds.ToHashSet();
+    }
 }

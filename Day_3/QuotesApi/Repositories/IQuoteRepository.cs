@@ -1,4 +1,5 @@
 using QuotesApi.Models;
+using QuotesApi.Caching;
 
 namespace QuotesApi.Repositories;
 
@@ -20,4 +21,6 @@ public interface IQuoteRepository
 
     /// <summary>Changes the author of a quote. Returns null when the quote does not exist.</summary>
     Task<Result<Quote>?> UpdateAuthorAsync(int id, string author, CancellationToken cancellationToken);
+
+    Task<CachedQuotePage> GetPublicPageAsync(int page, int size, CancellationToken cancellationToken);
 }

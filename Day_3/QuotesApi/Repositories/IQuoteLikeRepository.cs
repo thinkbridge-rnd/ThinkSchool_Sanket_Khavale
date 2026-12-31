@@ -30,4 +30,8 @@ public interface IQuoteLikeRepository
     Task<int> GetLikeCountAsync(
         int quoteId,
         CancellationToken cancellationToken);
+    Task<IReadOnlySet<int>> GetLikedQuoteIdsAsync(
+        int userId,
+        IReadOnlyCollection<int> quoteIds,
+        CancellationToken cancellationToken);
 }
